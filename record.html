@@ -290,23 +290,44 @@
         <i data-lucide="badge-check" class="h-8 w-8"></i>
       </div>
       <h3 class="text-xl font-black text-slate-900">活動記録を送信しました</h3>
-      
-      <div class="my-4 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-left text-xs space-y-2 text-emerald-900 leading-relaxed">
-        <div class="font-bold text-sm text-emerald-800 flex items-center gap-1">
-          <i data-lucide="message-circle" class="h-4 w-4"></i>
-          <span>LINEへ運行完了通知を送信しました</span>
+
+      <!-- 記録実績サマリー（LINE通知の代替表示） -->
+      <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-left text-xs space-y-1.5 text-slate-700">
+        <div class="flex justify-between">
+          <span class="text-slate-500 font-bold">案件番号・区分:</span>
+          <strong id="compQuestInfo" class="font-mono text-slate-900">#----（往復）</strong>
         </div>
-        <p>お疲れ様でした！公式LINEのトーク画面へ「笑顔の集合写真」をお送りください。</p>
+        <div class="flex justify-between">
+          <span class="text-slate-500 font-bold">記録された走行距離:</span>
+          <strong id="compDistance" class="font-mono text-slate-900">0.0 km</strong>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-slate-500 font-bold">ガソリン代支給予定額:</span>
+          <strong id="compFuelFee" class="font-mono text-blue-600">0 円</strong>
+        </div>
+        <div id="compOtherRow" class="flex justify-between hidden">
+          <span class="text-slate-500 font-bold">立替実費:</span>
+          <strong id="compOtherExpense" class="font-mono text-amber-700">0 円</strong>
+        </div>
+      </div>
+
+      <!-- 写真送信リマインド（統合表示） -->
+      <div class="my-4 rounded-xl border border-amber-200 bg-amber-50/80 p-4 text-left text-xs space-y-2 text-amber-950 leading-relaxed">
+        <div class="font-bold text-sm text-amber-900 flex items-center gap-1.5">
+          <i data-lucide="camera" class="h-4 w-4 text-amber-700 flex-shrink-0"></i>
+          <span>最後に写真をトーク画面へお送りください</span>
+        </div>
+        <p>下の「画面を閉じてトークへ戻る」を押し、公式LINEのトーク画面に<strong>笑顔の集合写真</strong>（立替実費がある場合は<strong>レシート写真</strong>も）を送信してください。</p>
       </div>
 
       <div class="mt-5">
-        <button type="button" class="w-full rounded-xl bg-slate-900 py-3 text-sm font-bold text-white hover:bg-slate-800 transition" onclick="handleCloseWindow()">
-          画面を閉じる
+        <button type="button" class="w-full rounded-xl bg-slate-900 py-3.5 text-sm font-bold text-white hover:bg-slate-800 transition flex items-center justify-center gap-2" onclick="handleCloseWindow()">
+          <i data-lucide="message-square" class="h-4 w-4"></i>
+          <span>画面を閉じてトークへ戻る</span>
         </button>
       </div>
     </div>
   </div>
-
   <script>
     const GAS_API_URL = "https://script.google.com/macros/s/AKfycbxrw8HzRBcMOQsHLp5mkKXisYkDl2IocZVF1glMmAGPkwsXSnOcNv6-jGWg9gBxl6jH/exec";
     const RECORD_LIFF_ID = "2011743949-unqD1uQo";
@@ -593,6 +614,32 @@
         hideBlockingLoading();
 
         if (data.success) {
+          const s = data.summary || {};
+          const qidText = s.questId || payload.questId || '----';
+          const tripText = s.tripType || payload.tripType || '往復';
+          const distNum = Number(s.roundTripDistance || 0);
+          const fuelNum = Number(s.driverFuelFee || 0);
+          const otherNum = Number(s.otherExpense ?? payload.otherExpense ?? 0);
+
+          const compQuestEl = document.getElementById('compQuestInfo');
+          const compDistEl = document.getElementById('compDistance');
+          const compFuelEl = document.getElementById('compFuelFee');
+          const compOtherRowEl = document.getElementById('compOtherRow');
+          const compOtherEl = document.getElementById('compOtherExpense');
+
+          if (compQuestEl) compQuestEl.textContent = `#${qidText}（${tripText}）`;
+          if (compDistEl) compDistEl.textContent = `${distNum.toFixed(1)} km`;
+          if (compFuelEl) compFuelEl.textContent = `${fuelNum.toLocaleString()} 円`;
+
+          if (compOtherRowEl && compOtherEl) {
+            if (otherNum > 0) {
+              compOtherEl.textContent = `${otherNum.toLocaleString()} 円`;
+              compOtherRowEl.classList.remove('hidden');
+            } else {
+              compOtherRowEl.classList.add('hidden');
+            }
+          }
+
           document.getElementById('completeModal').classList.remove('hidden');
           refreshLucide();
         } else {
