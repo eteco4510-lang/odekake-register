@@ -103,13 +103,36 @@
         お申し込みが正常に完了しました。<br>公式LINEへ確認メッセージをお送りしましたのでご確認ください。
       </p>
       <div class="rounded-xl bg-slate-50 p-4 border border-slate-200">
-        <div class="text-xs text-slate-500 font-bold">発行された案件番号</div>
-        <div id="issuedQuestId" class="text-2xl font-black font-mono text-blue-600 mt-1">#----</div>
-      </div>
-      <div class="space-y-2.5 pt-2">
-        <button
-          type="button"
-          onclick="handleNewRequest()"
+          <div class="text-xs text-slate-500 font-bold">発行された案件番号</div>
+          <div id="issuedQuestId" class="text-2xl font-black font-mono text-blue-600 mt-1">#----</div>
+        </div>
+
+        <!-- LINEトーク自動投稿ステータス / 外部ブラウザ用キャンセルURL控え -->
+        <div id="lineReceiptNotice" class="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-left text-xs text-emerald-900 hidden">
+          <div class="flex items-center gap-1.5 font-bold">
+            <i data-lucide="message-square-check" class="h-4 w-4 text-emerald-600 flex-shrink-0"></i>
+            <span>LINEのトーク画面に受付内容とキャンセル用URLを送信しました。</span>
+          </div>
+        </div>
+
+        <div id="fallbackCancelBox" class="rounded-xl border border-slate-200 bg-slate-50 p-3 text-left text-xs space-y-1.5 hidden">
+          <div class="font-bold text-slate-700 flex items-center gap-1.5">
+            <i data-lucide="link" class="h-3.5 w-3.5 text-blue-600 flex-shrink-0"></i>
+            <span>確認・キャンセル用URL（スクリーンショット等で保存してください）</span>
+          </div>
+          <input
+            type="text"
+            id="fallbackCancelUrlInput"
+            readonly
+            onclick="this.select()"
+            class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-[11px] text-slate-700 outline-none"
+          />
+        </div>
+
+        <div class="space-y-2.5 pt-2">
+          <button
+            type="button"
+            onclick="handleNewRequest()"
           class="w-full rounded-xl bg-blue-600 py-3.5 text-base font-black text-white shadow-sm hover:bg-blue-700 active:scale-98 transition flex items-center justify-center gap-2"
         >
           <i data-lucide="plus-circle" class="h-5 w-5"></i>
@@ -534,6 +557,44 @@
 
         if (data.success && data.questId) {
           document.getElementById('issuedQuestId').textContent = `#${data.questId}`;
+
+          const cancelUrl = data.cancelUrl || `https://liff.line.me/2011784961-QoryA7zc?qid=${data.questId}`;
+          const dateDisplay = data.dateText || `${payload.targetDate} ${payload.targetTime}`;
+          const receiptNoticeEl = document.getElementById('lineReceiptNotice');
+          const fallbackBoxEl = document.getElementById('fallbackCancelBox');
+          const fallbackInputEl = document.getElementById('fallbackCancelUrlInput');
+
+          if (receiptNoticeEl) receiptNoticeEl.classList.add('hidden');
+          if (fallbackBoxEl) fallbackBoxEl.classList.add('hidden');
+
+          let sentToChat = false;
+          try {
+            if (window.liff && liff.isInClient()) {
+              const receiptMsg = [
+                '【おでかけサポート 送迎受付控え】',
+                `■ 案件番号：#${data.questId}`,
+                `■ 希望日時：${dateDisplay}`,
+                `■ お迎え先：${payload.pickup}`,
+                `■ 行き先：${payload.dropoff}`,
+                `■ 利用プラン：${payload.tripPlan}`,
+                '',
+                '▼ 内容の確認・キャンセルはこちら',
+                cancelUrl
+              ].join('\n');
+
+              await liff.sendMessages([{ type: 'text', text: receiptMsg }]);
+              sentToChat = true;
+            }
+          } catch (liffErr) {
+            console.warn('LIFFトーク投稿スキップ（権限未許可または外部環境）:', liffErr);
+          }
+
+          if (sentToChat) {
+            if (receiptNoticeEl) receiptNoticeEl.classList.remove('hidden');
+          } else {
+            if (fallbackInputEl) fallbackInputEl.value = cancelUrl;
+            if (fallbackBoxEl) fallbackBoxEl.classList.remove('hidden');
+          }
           document.getElementById('completeModalOverlay').classList.remove('hidden');
           refreshLucide();
         } else {
