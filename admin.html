@@ -11,6 +11,8 @@
   <!-- Leaflet CSS & JS -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <!-- Chart.js CDN（収支バランス円グラフ用） -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <style>
     /* 画面表示時：老眼の方でも読みやすいよう基準フォントサイズを拡大（標準16px → 19px） */
     html {
@@ -36,7 +38,7 @@
       /* A4受領書・実績報告書の印刷レイアウトを維持するため基準サイズをリセット */
       html { font-size: 16px !important; }
       body * { visibility: hidden !important; }
-      #printPreviewModal, #printPreviewModal *, 
+      #printPreviewModal, #printPreviewModal *,
       #annualReportModal, #annualReportModal * {
         visibility: visible !important;
       }
@@ -69,10 +71,10 @@
         </div>
         <div class="flex items-baseline gap-2 min-w-0">
           <h1 class="text-lg sm:text-xl font-black tracking-tight text-slate-900 whitespace-nowrap">事務局管理ページ</h1>
-          <span id="codeUpdateDate" class="font-mono text-[11px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200 whitespace-nowrap">Update 202611120950</span>
+          <span id="codeUpdateDate" class="font-mono text-[11px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200 whitespace-nowrap">Update 202612180832</span>
         </div>
       </div>
-      
+
       <div class="flex items-center gap-2 flex-wrap">
         <button type="button" onclick="openDriverRegisterModal()" class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 shadow-xs flex-shrink-0">
           <i data-lucide="user-plus" class="h-4 w-4"></i>
@@ -84,8 +86,8 @@
         </button>
       </div>
     </div>
-    
-    <!-- メインタブバー (引き継ぎ書準拠の4タブ) -->
+
+    <!-- メインタブバー（5タブ構成） -->
     <div class="mx-auto max-w-6xl px-4 pb-3 flex items-center gap-2 overflow-x-auto border-t border-slate-100 pt-2.5">
       <button type="button" class="main-tab-btn inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition shadow-xs bg-slate-900 text-white whitespace-nowrap flex-shrink-0" data-tab="ops">
         <i data-lucide="clipboard-list" class="h-4 w-4"></i><span>① 運行管理</span>
@@ -98,6 +100,9 @@
       </button>
       <button type="button" class="main-tab-btn inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 whitespace-nowrap flex-shrink-0" data-tab="finance">
         <i data-lucide="wallet" class="h-4 w-4"></i><span>④ 清算・受領書印刷</span>
+      </button>
+      <button type="button" class="main-tab-btn inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 whitespace-nowrap flex-shrink-0" data-tab="accounting">
+        <i data-lucide="pie-chart" class="h-4 w-4"></i><span>⑤ 会計・収支管理</span>
       </button>
     </div>
   </header>
@@ -169,7 +174,7 @@
           <button type="button" class="ops-filter-btn rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition whitespace-nowrap flex-shrink-0" data-filter="unestablished" onclick="setOpsFilter('unestablished')">不成立</button>
         </div>
       </div>
-      
+
       <!-- リストコンテナ -->
       <div id="questListContainer" class="space-y-3">
         <!-- 動的描画 -->
@@ -219,7 +224,52 @@
         </div>
       </div>
     </div>
-    <!-- ==================== タブ3: 精算・受領書印刷 ==================== -->
+
+    <!-- ==================== タブ3: 名簿・年間累計 ==================== -->
+    <div id="tabContentRoster" class="space-y-6 hidden">
+      <!-- 補助金進捗メーター -->
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-slate-900">相模原市補助金 上限・進捗メーター</h3>
+          <span id="subsidyCapBadge" class="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700 border border-blue-100">300,000円枠</span>
+        </div>
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs font-bold text-slate-600">
+            <span>年間延べ乗車人数: <strong id="annualPassengersCount" class="text-slate-900 text-sm">0 人回</strong></span>
+            <span id="subsidyLimitText" class="text-slate-500">上限: 100人まで (30万円)</span>
+          </div>
+          <div class="w-full h-3 rounded-full bg-slate-100 overflow-hidden">
+            <div id="subsidyProgressBar" class="h-full bg-blue-600 transition-all duration-500" style="width: 0%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3 flex-wrap gap-2">
+        <div class="flex items-center gap-2 overflow-x-auto">
+          <button type="button" id="subTabDrivers" class="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white shadow-xs flex-shrink-0 whitespace-nowrap" onclick="switchRosterTab('drivers')">ドライバー名簿</button>
+          <button type="button" id="subTabUsers" class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 flex-shrink-0 whitespace-nowrap" onclick="switchRosterTab('users')">利用者名簿</button>
+        </div>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-3">
+        <div class="relative">
+          <i data-lucide="search" class="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400 flex-shrink-0"></i>
+          <input
+            type="text"
+            id="rosterSearchInput"
+            placeholder="名前、登録番号、電話番号で検索..."
+            oninput="renderRosterList()"
+            class="w-full h-11 rounded-xl border border-slate-200 bg-slate-50/50 pl-10 pr-4 text-xs font-medium text-slate-900 outline-none focus:border-blue-600 focus:bg-white"
+          />
+        </div>
+      </div>
+
+      <div id="rosterListContainer" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <!-- 動的描画 -->
+      </div>
+    </div>
+
+    <!-- ==================== タブ4: 清算・受領書印刷 ==================== -->
     <div id="tabContentFinance" class="space-y-6 hidden">
       <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
         <!-- 期間指定コントロールバー -->
@@ -300,52 +350,182 @@
       </div>
     </div>
 
-    <!-- ==================== タブ4: マスタ・年間累計 ==================== -->
-    <div id="tabContentRoster" class="space-y-6 hidden">
-      <!-- 補助金進捗メーター -->
-      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
-        <div class="flex items-center justify-between">
-          <h3 class="text-sm font-bold text-slate-900">相模原市補助金 上限・進捗メーター</h3>
-          <span id="subsidyCapBadge" class="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700 border border-blue-100">300,000円枠</span>
-        </div>
-        <div class="space-y-1">
-          <div class="flex justify-between text-xs font-bold text-slate-600">
-            <span>年間延べ乗車人数: <strong id="annualPassengersCount" class="text-slate-900 text-sm">0 人回</strong></span>
-            <span id="subsidyLimitText" class="text-slate-500">上限: 100人まで (30万円)</span>
+    <!-- ==================== タブ5: 会計・収支管理（新設） ==================== -->
+    <div id="tabContentAccounting" class="space-y-6 hidden">
+
+      <!-- 収支サマリーKPIカード -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+          <div class="flex items-center justify-between text-slate-500">
+            <span class="text-xs font-bold">収入合計</span>
+            <i data-lucide="trending-up" class="h-4 w-4 text-emerald-600 flex-shrink-0"></i>
           </div>
-          <div class="w-full h-3 rounded-full bg-slate-100 overflow-hidden">
-            <div id="subsidyProgressBar" class="h-full bg-blue-600 transition-all duration-500" style="width: 0%;"></div>
+          <div id="accTotalIncome" class="mt-2 text-2xl font-black font-mono text-emerald-700">0 円</div>
+          <div class="mt-1 text-[11px] text-slate-400">市補助金・自己負担金・募金等</div>
+        </div>
+        <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+          <div class="flex items-center justify-between text-slate-500">
+            <span class="text-xs font-bold">支出合計</span>
+            <i data-lucide="trending-down" class="h-4 w-4 text-rose-600 flex-shrink-0"></i>
+          </div>
+          <div id="accTotalExpense" class="mt-2 text-2xl font-black font-mono text-rose-700">0 円</div>
+          <div class="mt-1 text-[11px] text-slate-400">活動記録連動分＋手入力経費</div>
+        </div>
+        <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+          <div class="flex items-center justify-between text-slate-500">
+            <span class="text-xs font-bold">差引残高（収入 - 支出）</span>
+            <i data-lucide="scale" class="h-4 w-4 text-blue-600 flex-shrink-0"></i>
+          </div>
+          <div id="accBalance" class="mt-2 text-2xl font-black font-mono text-slate-900">0 円</div>
+          <div id="accBalanceNote" class="mt-1 text-[11px] text-slate-400">収支状況</div>
+        </div>
+      </div>
+
+      <!-- 円グラフエリア（収支バランス ＆ 支出科目別内訳） -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+              <i data-lucide="pie-chart" class="h-4 w-4 text-blue-600"></i>
+              <span>収支バランス（収入 vs 支出）</span>
+            </h3>
+          </div>
+          <div class="relative h-64 flex items-center justify-center">
+            <canvas id="accBalanceChart"></canvas>
+            <div id="accBalanceChartEmpty" class="hidden absolute inset-0 flex items-center justify-center text-xs text-slate-400">
+              収入または支出データを入力すると表示されます
+            </div>
+          </div>
+        </div>
+
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+              <i data-lucide="donut" class="h-4 w-4 text-slate-600"></i>
+              <span>支出の科目別内訳</span>
+            </h3>
+          </div>
+          <div class="relative h-64 flex items-center justify-center">
+            <canvas id="accExpenseChart"></canvas>
+            <div id="accExpenseChartEmpty" class="hidden absolute inset-0 flex items-center justify-center text-xs text-slate-400">
+              支出データがありません
+            </div>
           </div>
         </div>
       </div>
 
-      <div class="flex items-center justify-between border-b border-slate-200 pb-3 flex-wrap gap-2">
-        <div class="flex items-center gap-2 overflow-x-auto">
-          <button type="button" id="subTabDrivers" class="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white shadow-xs flex-shrink-0 whitespace-nowrap" onclick="switchRosterTab('drivers')">ドライバー名簿</button>
-          <button type="button" id="subTabUsers" class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 flex-shrink-0 whitespace-nowrap" onclick="switchRosterTab('users')">利用者名簿</button>
+      <!-- 収支入力フォームカード -->
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+        <div class="border-b border-slate-100 pb-3">
+          <h2 class="text-base font-bold text-slate-900 flex items-center gap-1.5">
+            <i data-lucide="plus-circle" class="h-4 w-4 text-blue-600"></i>
+            <span>支出・収入の新規入力</span>
+          </h2>
+          <p class="text-xs text-slate-500 mt-0.5">大科目・科目・摘要・金額を入力して登録すると、上の円グラフと残高に即時反映されます。</p>
+        </div>
+
+        <form id="accountingForm" onsubmit="event.preventDefault(); addAccountingEntry();" class="space-y-4 text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            <!-- 収支区分（ラジオボタン） -->
+            <div>
+              <label class="block font-bold text-slate-700 mb-1.5">収支区分</label>
+              <div class="grid grid-cols-2 gap-2">
+                <label class="flex items-center justify-center gap-1.5 h-10 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50 has-[:checked]:text-rose-700 font-bold transition">
+                  <input type="radio" name="accType" value="expense" checked onchange="updateAccMajorOptions()" class="accent-rose-600">
+                  <span>支出</span>
+                </label>
+                <label class="flex items-center justify-center gap-1.5 h-10 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50 has-[:checked]:text-emerald-700 font-bold transition">
+                  <input type="radio" name="accType" value="income" onchange="updateAccMajorOptions()" class="accent-emerald-600">
+                  <span>収入</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- 発生日 -->
+            <div>
+              <label class="block font-bold text-slate-700 mb-1.5">日付</label>
+              <input type="date" id="accDate" required class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 font-medium text-slate-900 outline-none focus:border-blue-600" />
+            </div>
+
+            <!-- 大科目 -->
+            <div>
+              <label class="block font-bold text-slate-700 mb-1.5">大科目</label>
+              <select id="accMajorCategory" onchange="updateAccSubOptions()" required class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 font-bold text-slate-900 outline-none focus:border-blue-600">
+                <!-- 動的生成 -->
+              </select>
+            </div>
+
+            <!-- 科目 -->
+            <div>
+              <label class="block font-bold text-slate-700 mb-1.5">科目</label>
+              <select id="accSubCategory" required class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 font-bold text-slate-900 outline-none focus:border-blue-600">
+                <!-- 動的生成 -->
+              </select>
+            </div>
+
+            <!-- 値段（金額） -->
+            <div>
+              <label class="block font-bold text-slate-700 mb-1.5">値段（金額）</label>
+              <div class="relative">
+                <input type="number" id="accAmount" min="1" step="1" required placeholder="例: 5000" class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 pr-9 font-mono text-sm font-bold text-slate-900 outline-none focus:border-blue-600" />
+                <span class="absolute right-3 top-2.5 font-bold text-slate-400">円</span>
+              </div>
+            </div>
+
+            <!-- 摘要 -->
+            <div>
+              <label class="block font-bold text-slate-700 mb-1.5">摘要（内容・用途メモ）</label>
+              <input type="text" id="accDescription" required placeholder="例: コピー用紙・封筒購入、ボランティア保険料" class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 font-medium text-slate-900 outline-none focus:border-blue-600" />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+            <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+              <input type="checkbox" id="accAutoLinkToggle" checked onchange="renderAccountingPage()" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+              <span class="font-medium">活動記録ログの「ガソリン代」「実費支給」を支出へ自動合算する</span>
+            </label>
+            <button type="submit" class="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-blue-700 shadow-xs transition">
+              <i data-lucide="plus" class="h-4 w-4"></i>
+              <span>収支を登録する</span>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- 出納帳（入出金明細）一覧 -->
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-3">
+          <h3 class="text-base font-bold text-slate-900">収支明細一覧（出納帳）</h3>
+          <div class="flex items-center gap-1.5 overflow-x-auto">
+            <button type="button" class="acc-filter-btn rounded-lg px-3 py-1 text-xs font-bold bg-slate-900 text-white" data-filter="all" onclick="setAccFilter('all')">すべて</button>
+            <button type="button" class="acc-filter-btn rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100" data-filter="income" onclick="setAccFilter('income')">収入</button>
+            <button type="button" class="acc-filter-btn rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100" data-filter="expense" onclick="setAccFilter('expense')">支出</button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead>
+              <tr class="border-b border-slate-200 text-slate-500">
+                <th class="py-2.5 px-3 font-bold">日付</th>
+                <th class="py-2.5 px-3 font-bold">区分</th>
+                <th class="py-2.5 px-3 font-bold">大科目</th>
+                <th class="py-2.5 px-3 font-bold">科目</th>
+                <th class="py-2.5 px-3 font-bold">摘要</th>
+                <th class="py-2.5 px-3 font-bold text-right">金額</th>
+                <th class="py-2.5 px-3 font-bold text-center">操作</th>
+              </tr>
+            </thead>
+            <tbody id="accountingTableBody" class="divide-y divide-slate-100 text-slate-700">
+              <!-- 動的描画 -->
+            </tbody>
+          </table>
         </div>
       </div>
 
-      <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-3">
-        <div class="relative">
-          <i data-lucide="search" class="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400 flex-shrink-0"></i>
-          <input
-            type="text"
-            id="rosterSearchInput"
-            placeholder="名前、登録番号、電話番号で検索..."
-            oninput="renderRosterList()"
-            class="w-full h-11 rounded-xl border border-slate-200 bg-slate-50/50 pl-10 pr-4 text-xs font-medium text-slate-900 outline-none focus:border-blue-600 focus:bg-white"
-          />
-        </div>
-      </div>
-
-      <div id="rosterListContainer" class="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <!-- 動的描画 -->
-      </div>
     </div>
 
   </main>
-
 
   <!-- ==================== モーダル群 ==================== -->
 
@@ -373,122 +553,75 @@
   </div>
 
   <!-- 活動記録ログ数値修正モーダル -->
-  <div id="editLogModal"
-     class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs hidden">
-
-  <!-- モーダル本体 -->
-  <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
-       style="display:flex; flex-direction:column; height:85vh; height:85dvh; max-height:85vh; max-height:85dvh;">
-
-    <!-- 固定ヘッダー -->
-    <div class="flex items-center justify-between border-b border-slate-100 p-5 pb-3.5"
-         style="flex-shrink:0;">
-
-      <div class="flex items-center gap-2">
-        <span id="editLogQuestBadge"
-              class="rounded-full bg-emerald-100 px-2.5 py-0.5 font-mono text-xs font-bold text-emerald-800">#----</span>
-        <h3 class="text-base font-black text-slate-900">活動実績ログの修正</h3>
+  <div id="editLogModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs hidden">
+    <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
+         style="display:flex; flex-direction:column; height:85vh; height:85dvh; max-height:85vh; max-height:85dvh;">
+      <div class="flex items-center justify-between border-b border-slate-100 p-5 pb-3.5" style="flex-shrink:0;">
+        <div class="flex items-center gap-2">
+          <span id="editLogQuestBadge" class="rounded-full bg-emerald-100 px-2.5 py-0.5 font-mono text-xs font-bold text-emerald-800">#----</span>
+          <h3 class="text-base font-black text-slate-900">活動実績ログの修正</h3>
+        </div>
+        <button type="button" onclick="closeEditLogModal()" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
       </div>
 
-      <button type="button"
-              onclick="closeEditLogModal()"
-              class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
-        <i data-lucide="x" class="h-5 w-5"></i>
-      </button>
+      <form id="editLogForm" onsubmit="event.preventDefault(); submitEditLog();"
+            style="display:grid; grid-template-rows:minmax(0,1fr) auto; flex:1; min-height:0; overflow:hidden;">
+        <input type="hidden" id="editLogIndex" />
+
+        <div style="min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch;"
+             class="p-5 space-y-4 text-xs">
+          <div class="space-y-1 bg-slate-50 p-3 rounded-xl border border-slate-200 text-slate-500">
+            <div><span class="text-slate-400">担当ドライバー:</span> <strong id="editLogDriverName" class="text-slate-800 font-bold">--</strong></div>
+            <div><span class="text-slate-400">運行日時:</span> <span id="editLogDate" class="font-mono text-slate-700">--</span></div>
+          </div>
+
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">走行距離 (km)</label>
+            <div class="relative">
+              <input type="number" id="editLogDistance" step="0.1" min="0" required oninput="recalcEditLogFee()"
+                     class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm font-bold text-slate-900 outline-none focus:border-blue-600" />
+              <span class="absolute right-3 top-2.5 font-bold text-slate-400">km</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-0.5">※距離を変更するとガソリン代（20円/km）が自動計算されます</p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">ガソリン代 (20円/km)</label>
+              <div class="relative">
+                <input type="number" id="editLogFuelFee" min="0" required oninput="recalcEditLogTotal()"
+                       class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm font-bold text-blue-600 outline-none focus:border-blue-600" />
+                <span class="absolute right-3 top-2.5 font-bold text-slate-400">円</span>
+              </div>
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">実費支給 (有料道路等)</label>
+              <div class="relative">
+                <input type="number" id="editLogOtherExpense" min="0" value="0" oninput="recalcEditLogTotal()"
+                       class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm font-bold text-amber-600 outline-none focus:border-blue-600" />
+                <span class="absolute right-3 top-2.5 font-bold text-slate-400">円</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="border-t border-slate-200 bg-white p-4 sm:p-5 space-y-3 shadow-lg" style="position:relative; z-index:2;">
+          <div class="bg-blue-50/80 p-3 rounded-xl border border-blue-100 flex items-center justify-between">
+            <span class="font-bold text-slate-700">修正後 支給総額:</span>
+            <span id="editLogTotalDisplay" class="font-mono text-base font-black text-blue-700">0 円</span>
+          </div>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeEditLogModal()" class="rounded-xl border border-slate-200 bg-white px-4 py-2 font-bold text-slate-700 hover:bg-slate-50 transition">キャンセル</button>
+            <button type="submit" class="rounded-xl bg-blue-600 px-5 py-2 font-bold text-white hover:bg-blue-700 shadow-xs transition">修正を反映する</button>
+          </div>
+        </div>
+      </form>
     </div>
-
-    <!-- フォーム：CSS Gridで上下を分離 -->
-    <form id="editLogForm"
-          onsubmit="event.preventDefault(); submitEditLog();"
-          style="display:grid; grid-template-rows:minmax(0,1fr) auto; flex:1; min-height:0; overflow:hidden;">
-
-      <input type="hidden" id="editLogIndex" />
-
-      <!-- 中央：スクロール領域 -->
-      <div style="min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch;"
-           class="p-5 space-y-4 text-xs">
-
-        <div class="space-y-1 bg-slate-50 p-3 rounded-xl border border-slate-200 text-slate-500">
-          <div>
-            <span class="text-slate-400">担当ドライバー:</span>
-            <strong id="editLogDriverName" class="text-slate-800 font-bold">--</strong>
-          </div>
-          <div>
-            <span class="text-slate-400">運行日時:</span>
-            <span id="editLogDate" class="font-mono text-slate-700">--</span>
-          </div>
-        </div>
-
-        <div>
-          <label class="block font-bold text-slate-700 mb-1">走行距離 (km)</label>
-          <div class="relative">
-            <input type="number" id="editLogDistance"
-                   step="0.1" min="0" required
-                   oninput="recalcEditLogFee()"
-                   class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm font-bold text-slate-900 outline-none focus:border-blue-600" />
-            <span class="absolute right-3 top-2.5 font-bold text-slate-400">km</span>
-          </div>
-          <p class="text-[11px] text-slate-400 mt-0.5">
-            ※距離を変更するとガソリン代（20円/km）が自動計算されます
-          </p>
-        </div>
-
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">ガソリン代 (20円/km)</label>
-            <div class="relative">
-              <input type="number" id="editLogFuelFee"
-                     min="0" required
-                     oninput="recalcEditLogTotal()"
-                     class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm font-bold text-blue-600 outline-none focus:border-blue-600" />
-              <span class="absolute right-3 top-2.5 font-bold text-slate-400">円</span>
-            </div>
-          </div>
-
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">実費支給 (有料道路等)</label>
-            <div class="relative">
-              <input type="number" id="editLogOtherExpense"
-                     min="0" value="0"
-                     oninput="recalcEditLogTotal()"
-                     class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm font-bold text-amber-600 outline-none focus:border-blue-600" />
-              <span class="absolute right-3 top-2.5 font-bold text-slate-400">円</span>
-            </div>
-          </div>
-        </div>
-
-      </div>
-
-      <!-- 下部：常時表示する固定フッター -->
-      <div class="border-t border-slate-200 bg-white p-4 sm:p-5 space-y-3 shadow-lg"
-           style="position:relative; z-index:2;">
-
-        <div class="bg-blue-50/80 p-3 rounded-xl border border-blue-100 flex items-center justify-between">
-          <span class="font-bold text-slate-700">修正後 支給総額:</span>
-          <span id="editLogTotalDisplay"
-                class="font-mono text-base font-black text-blue-700">0 円</span>
-        </div>
-
-        <div class="flex justify-end gap-2">
-          <button type="button"
-                  onclick="closeEditLogModal()"
-                  class="rounded-xl border border-slate-200 bg-white px-4 py-2 font-bold text-slate-700 hover:bg-slate-50 transition">
-            キャンセル
-          </button>
-
-          <button type="submit"
-                  class="rounded-xl bg-blue-600 px-5 py-2 font-bold text-white hover:bg-blue-700 shadow-xs transition">
-            修正を反映する
-          </button>
-        </div>
-      </div>
-
-    </form>
   </div>
-</div>
 
-
-  <!-- 0. 案件詳細・目安ルート・最寄りドライバー判定モーダル -->
+  <!-- 案件詳細・目安ルート・最寄りドライバー判定モーダル -->
   <div id="questDetailModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs hidden">
     <div class="w-full max-w-4xl rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xl max-h-[92vh] overflow-y-auto space-y-4">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -501,7 +634,6 @@
         </button>
       </div>
 
-      <!-- シート情報サマリー -->
       <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2.5 text-xs text-slate-700">
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <div><span class="text-slate-400">希望日時:</span> <strong id="modalQuestDateTime" class="text-slate-900 font-bold">--</strong></div>
@@ -518,7 +650,6 @@
         </div>
       </div>
 
-      <!-- 目安ルート地図表示エリア -->
       <div class="space-y-1.5">
         <div class="flex items-center justify-between text-xs font-bold text-slate-800">
           <span class="flex items-center gap-1.5"><i data-lucide="map" class="h-4 w-4 text-blue-600"></i>目安運行ルート（Leaflet地図）</span>
@@ -527,7 +658,6 @@
         <div id="questDetailMap" class="h-64 sm:h-72 w-full rounded-xl border border-slate-200 bg-slate-100 z-0"></div>
       </div>
 
-      <!-- 自宅が近いドライバーランキング（上位3位） -->
       <div class="space-y-2 border-t border-slate-100 pt-3">
         <div class="flex items-center justify-between">
           <h4 class="text-xs font-black text-slate-900 flex items-center gap-1.5">
@@ -538,9 +668,7 @@
             <i data-lucide="loader-2" class="h-3 w-3 animate-spin"></i>距離計算中...
           </span>
         </div>
-        <div id="nearbyDriversContainer" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          <!-- 動的描画 -->
-        </div>
+        <div id="nearbyDriversContainer" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
       </div>
 
       <div class="flex justify-end pt-2 border-t border-slate-100">
@@ -549,21 +677,19 @@
     </div>
   </div>
 
-  <!-- 1. ボランティアドライバー対面登録モーダル -->
+  <!-- ボランティアドライバー対面登録モーダル -->
   <div id="driverRegisterModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs hidden">
     <div class="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl max-h-[92vh] overflow-y-auto space-y-4">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
         <h3 class="text-base font-black text-slate-900">ボランティアドライバー対面登録</h3>
         <button type="button" onclick="closeDriverRegisterModal()" class="text-slate-400 hover:text-slate-700 flex-shrink-0"><i data-lucide="x" class="h-5 w-5"></i></button>
       </div>
-
       <div class="space-y-2">
         <label class="block text-xs font-bold text-slate-700">【事前登録フォーム回答から選択】</label>
         <select id="preRegSelect" onchange="fillDriverFromPreReg()" class="w-full h-11 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-800 outline-none focus:border-blue-600">
           <option value="">-- 事前登録者を選択して自動入力 --</option>
         </select>
       </div>
-
       <form id="driverRegisterForm" onsubmit="event.preventDefault(); submitDriverRegister();" class="space-y-3.5">
         <div class="grid grid-cols-2 gap-3">
           <div>
@@ -595,7 +721,7 @@
     </div>
   </div>
 
-  <!-- 2. A4受領書 印刷プレビュー用モーダル -->
+  <!-- A4受領書 印刷プレビュー用モーダル -->
   <div id="printPreviewModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4 backdrop-blur-xs hidden">
     <div class="w-full max-w-3xl rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl max-h-[92vh] overflow-y-auto space-y-4">
       <div class="flex items-center justify-between border-b border-slate-200 pb-3 print:hidden">
@@ -614,7 +740,7 @@
     </div>
   </div>
 
-  <!-- 3. 市提出用 実績報告書プレビュー用モーダル -->
+  <!-- 市提出用 実績報告書プレビュー用モーダル -->
   <div id="annualReportModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4 backdrop-blur-xs hidden">
     <div class="w-full max-w-4xl rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl max-h-[92vh] overflow-y-auto space-y-4">
       <div class="flex items-center justify-between border-b border-slate-200 pb-3 print:hidden">
@@ -629,15 +755,14 @@
           <button type="button" onclick="document.getElementById('annualReportModal').classList.add('hidden')" class="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex-shrink-0 whitespace-nowrap">閉じる</button>
         </div>
       </div>
-      
-      <!-- 市提出用正式報告書レイアウト本体 (A4縦完結) -->
+
       <div class="bg-white p-6 rounded-xl border border-slate-200 space-y-4 text-slate-900 text-xs" style="font-family: 'Hiragino Mincho ProN', 'Yu Mincho', serif;">
         <div class="text-center space-y-1">
           <div class="text-[11px] font-semibold text-slate-600">様式第1号（関係機関提出用）</div>
           <h2 class="text-lg font-black tracking-wider" style="font-family: 'Hiragino Kaku Gothic ProN', sans-serif;">
-            <span id="repTitleYearText">令和8</span>年度 地域おけかけサポート推進事業 事業活動実績報告書
+            <span id="repTitleYearText">令和8</span>年度 地域おでかけサポート推進事業 事業活動実績報告書
           </h2>
-          <p class="text-[10px] text-slate-500">（相模原市地域おけかけサポート推進事業費補助金 提出添付資料）</p>
+          <p class="text-[10px] text-slate-500">（相模原市地域おでかけサポート推進事業費補助金 提出添付資料）</p>
         </div>
 
         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-end border-b border-slate-300 pb-2 pt-2 text-xs gap-2">
@@ -655,8 +780,7 @@
             </div>
           </div>
         </div>
-        
-        <!-- 補助金枠判定サマリーボックス -->
+
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 py-2.5 bg-slate-50 p-3 rounded-lg border border-slate-200 text-center font-bold">
           <div>総運行回数<br><span id="repSummaryTrips" class="text-slate-900 font-black text-sm">0 回</span></div>
           <div>延べ乗車人数<br><span id="repSummaryPassengers" class="text-blue-700 font-black text-sm">0 人回</span></div>
@@ -664,7 +788,6 @@
           <div>実費支給総額<br><span id="repSummaryExpense" class="text-blue-700 font-black text-sm">0 円</span></div>
         </div>
 
-        <!-- 月別実績テーブル (4月〜3月) -->
         <table class="w-full text-left text-xs border-collapse border border-slate-300">
           <thead>
             <tr class="bg-slate-100 text-slate-800 font-bold text-center">
@@ -676,19 +799,18 @@
               <th class="py-2 px-2 border border-slate-300">主な目的地（通院・買物等）</th>
             </tr>
           </thead>
-          <tbody id="reportMonthlyTableBody" class="divide-y divide-slate-200">
-            <!-- 動的挿入 -->
-          </tbody>
+          <tbody id="reportMonthlyTableBody" class="divide-y divide-slate-200"></tbody>
         </table>
       </div>
     </div>
   </div>
-  
+
   <!-- スクリプト制御 -->
   <script>
     const GAS_API_URL = "https://script.google.com/macros/s/AKfycbxrw8HzRBcMOQsHLp5mkKXisYkDl2IocZVF1glMmAGPkwsXSnOcNv6-jGWg9gBxl6jH/exec";
-    // ★運行掲示板（board.html または LIFF URL）のベースURLを設定してください
-    const BOARD_URL_BASE = "https://liff.line.me/2011784961-W35tl30H";
+    // 運行掲示板（board.html または LIFF URL）のベースURL
+    const BOARD_URL_BASE = "https://liff.line.me/ここに掲示板のLIFF_IDを入力";
+    const ACC_STORAGE_KEY = "odekake_accounting_entries_v1";
 
     let quests = [];
     let records = [];
@@ -698,6 +820,23 @@
     let metrics = { actionRequiredCount: 0, unreportedCount: 0, todayRunningCount: 0, openCount: 0 };
     let currentOpsFilter = 'open';
     let currentRosterTab = 'drivers';
+
+    // 会計・収支データ
+    let accountingEntries = [];
+    let currentAccFilter = 'all';
+    let accBalanceChartInstance = null;
+    let accExpenseChartInstance = null;
+
+    const ACC_CATEGORIES = {
+      income: {
+        '市補助金': ['地域おでかけサポート推進事業費補助金'],
+        '市補助金外': ['利用者からのガソリン代実費分', '赤い羽根共同募金', '寄付金・助成金', '会費収入', 'その他収入']
+      },
+      expense: {
+        '市補助金対象': ['燃料費', '道路通行料', '駐車場代', '保険料', '通信費', 'システム利用料', '振込手数料', '消耗品費', '車両維持費（車検・整備按分）'],
+        '市補助金対象外': ['車両購入費・リース料', '人件費', '会議費・交際費', 'その他対象外経費']
+      }
+    };
 
     function refreshLucide() {
       if (window.lucide) lucide.createIcons();
@@ -737,19 +876,17 @@
       container.appendChild(toast);
       refreshLucide();
 
-      // アニメーション表示（スライドイン・フェードイン）
       requestAnimationFrame(() => {
         toast.classList.remove('translate-y-2', 'opacity-0');
       });
 
-      // 3.5秒後に自動フェードアウト消去
       setTimeout(() => {
         toast.classList.add('opacity-0', 'translate-y-2');
         setTimeout(() => toast.remove(), 300);
       }, 3500);
     }
 
-    // ★追加：要対応案件の個別依頼用LINE文面をクリップボードにコピーする関数
+    // 要対応案件の個別依頼用LINE文面コピー（?qid= URL付き）
     function copyLineRequestText(qid, dateTime, pickup, dropoff, tripPlan, userName) {
       const cleanQid = String(qid || '').replace(/[^0-9]/g, '');
       const questUrl = `${BOARD_URL_BASE}?qid=${encodeURIComponent(cleanQid)}`;
@@ -767,23 +904,28 @@
 ${questUrl}
 
 お忙しいところ恐縮ですがよろしくお願いいたします。`;
-    
+
       navigator.clipboard.writeText(text).then(() => {
-        showToast("LINE打診用の文章をコピーしました！");
-        alert("LINE打診用の文章をコピーしました。公式LINE等に貼り付けて送信してください。");
+        showToast("LINE打診用の文章をコピーしました");
       }).catch(err => {
         console.error('コピー失敗:', err);
-        alert('コピーに失敗しました。');
+        showToast('コピーに失敗しました', 'warning');
       });
     }
 
-   function initDefaultDateRange() {
+    function initDefaultDateRange() {
       const startEl = document.getElementById('settleStartDate');
       const endEl = document.getElementById('settleEndDate');
-      // 令和8年度（2026年4月1日 〜 2027年3月31日）をデフォルト設定
       if (startEl && !startEl.value) startEl.value = '2026-04-01';
       if (endEl && !endEl.value) endEl.value = '2027-03-31';
+
+      const accDateEl = document.getElementById('accDate');
+      if (accDateEl && !accDateEl.value) {
+        const now = new Date();
+        accDateEl.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      }
     }
+
     function setSettleRange(type) {
       const now = new Date();
       const y = now.getFullYear();
@@ -797,13 +939,12 @@ ${questUrl}
         start = new Date(y, m - 1, 1).toISOString().split('T')[0];
         end = new Date(y, m, 0).toISOString().split('T')[0];
       } else if (type === 'all') {
-        // 「今年度」（4月1日〜翌3月31日）をセット
         const curM = now.getMonth();
         const fyStartYear = (curM >= 3) ? y : y - 1;
         start = `${fyStartYear}-04-01`;
         end = `${fyStartYear + 1}-03-31`;
       }
-      
+
       document.getElementById('settleStartDate').value = start;
       document.getElementById('settleEndDate').value = end;
       renderFinanceSummary();
@@ -835,27 +976,24 @@ ${questUrl}
       try {
         const cacheBuster = `&_t=${Date.now()}`;
         const res = await fetch(`${GAS_API_URL}?action=getAdminDashboardData${cacheBuster}`, {
-  signal: controller.signal
-});
+          signal: controller.signal
+        });
+        const textRes = await res.text();
+        clearTimeout(timeoutId);
 
-// レスポンス本文を最後まで受信するまでタイムアウト監視を継続する
-const textRes = await res.text();
-clearTimeout(timeoutId);
-
-if (!res.ok) {
-  throw new Error(`運行データ取得に失敗しました (HTTP ${res.status})`);
-}
+        if (!res.ok) {
+          throw new Error(`運行データ取得に失敗しました (HTTP ${res.status})`);
+        }
         let data;
         try {
           data = JSON.parse(textRes);
         } catch (parseErr) {
-          throw new Error("サーバーからJSON以外の無効な応答が返されました: " + textRes.substring(0, 100));
+          throw new Error("サーバーからJSON以外の無効な応答が返されました");
         }
 
         if (data && data.success) {
           const nowMs = Date.now();
           quests = (data.quests || []).map(q => {
-            // 前日17:00期限判定（運行予定日の前日17:00を過ぎて受託がないものは不成立として扱う）
             if (q.status === '募集中' && q.targetDate) {
               const dParts = String(q.targetDate).split('-');
               if (dParts.length === 3) {
@@ -876,12 +1014,10 @@ if (!res.ok) {
             const nowDate = new Date();
             const todayStrVal = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}-${String(nowDate.getDate()).padStart(2, '0')}`;
 
-            // 本日の運行：日付が本日 かつ マッチング済み（受注済・運行完了）
             const todayMatchedCount = quests.filter(q =>
               q.targetDate === todayStrVal && (q.status === '受注済' || q.status === '運行完了')
             ).length;
 
-            // 実績未報告：日付が過ぎている（本日より前）が「運行完了」になっていない受注済案件
             const unreportedPastCount = quests.filter(q =>
               q.targetDate && q.targetDate < todayStrVal && q.status === '受注済'
             ).length;
@@ -894,41 +1030,27 @@ if (!res.ok) {
             };
           }
 
-          // 事前登録データの取得にも独立したタイムアウトを設定する
-const preController = new AbortController();
-const preTimeoutId = setTimeout(
-  () => preController.abort(),
-  15000
-);
+          const preController = new AbortController();
+          const preTimeoutId = setTimeout(() => preController.abort(), 15000);
+          try {
+            const preRes = await fetch(`${GAS_API_URL}?action=getDriverPreRegistrations&_t=${Date.now()}`, {
+              signal: preController.signal
+            });
+            if (preRes.ok) {
+              const preData = await preRes.json();
+              if (preData && preData.success) {
+                preRegList = preData.preRegistrations || [];
+                if (preData.nextDriverId) {
+                  document.getElementById('regDriverId').value = preData.nextDriverId;
+                }
+              }
+            }
+          } catch (e) {
+            console.warn("事前登録データの取得に失敗しました:", e);
+          } finally {
+            clearTimeout(preTimeoutId);
+          }
 
-try {
-  const preRes = await fetch(
-    `${GAS_API_URL}?action=getDriverPreRegistrations&_t=${Date.now()}`,
-    {
-      signal: preController.signal
-    }
-  );
-
-  if (!preRes.ok) {
-    throw new Error(
-      `事前登録データ取得に失敗しました (HTTP ${preRes.status})`
-    );
-  }
-
-  const preData = await preRes.json();
-
-  if (preData && preData.success) {
-    preRegList = preData.preRegistrations || [];
-    if (preData.nextDriverId) {
-      document.getElementById('regDriverId').value =
-        preData.nextDriverId;
-    }
-  }
-} catch (e) {
-  console.warn("事前登録データの取得に失敗しました:", e);
-} finally {
-  clearTimeout(preTimeoutId);
-}
           initDefaultDateRange();
           updateMetricsUI();
           renderOpsList();
@@ -936,25 +1058,23 @@ try {
           renderRosterList();
           renderFinanceSummary();
           updateSubsidyMeter();
+          renderAccountingPage();
           showToast("最新データを取得しました");
         } else {
-          const errMsg = data ? data.message : "不明なレスポンス構造";
-          console.error("API取得エラー:", errMsg);
-          showToast("取得エラー: " + errMsg);
+          showToast("取得エラー: " + (data ? data.message : "不明な応答"), 'warning');
         }
       } catch (err) {
         clearTimeout(timeoutId);
-        console.error("通信・処理例外エラー:", err);
+        console.error("通信エラー:", err);
         if (!isRetry) {
-          console.log("接続を再試行します...");
           return await fetchDashboardData(true);
         }
-        showToast("通信エラーが発生しました。コンソールをご確認ください。");
+        showToast("通信エラーが発生しました", 'warning');
       } finally {
-  clearTimeout(timeoutId);
-  hideBlockingLoading();
-  if (skeleton) skeleton.classList.add("hidden");
-　　　}
+        clearTimeout(timeoutId);
+        hideBlockingLoading();
+        if (skeleton) skeleton.classList.add("hidden");
+      }
     }
 
     function updateMetricsUI() {
@@ -982,7 +1102,6 @@ try {
       const search = document.getElementById("searchInput").value.toLowerCase();
       const nowMs = Date.now();
 
-      // 運行予定3日前（72時間以内）かどうかを判定するヘルパー
       const checkWithin72h = (q) => {
         if (!q.targetDate) return false;
         const targetTimeMs = new Date(q.targetDate + ' ' + (q.targetTime || '00:00')).getTime();
@@ -991,23 +1110,18 @@ try {
         return diffHours <= 72;
       };
 
-            // 本日の日付（yyyy-MM-dd）をローカル時間で取得
       const now = new Date();
       const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
       let filtered = quests.filter(q => {
         const status = q.status || '';
-        // 募集中タブ：通常の募集中および要対応の案件を含める
         if (currentOpsFilter === 'open') return status === '募集中' || status === '要対応';
-        // 要対応タブ：ステータスが要対応、または募集中で3日前(72時間以内)・緊急フラグあり
         if (currentOpsFilter === 'action_required') {
           return status === '要対応' || ((status === '募集中') && (checkWithin72h(q) || q.isUrgent || q.isWarning));
         }
-        // 本日の運行：日付が本日 かつ マッチング成立済み（受注済・運行完了）の案件
         if (currentOpsFilter === 'today') {
           return q.targetDate === todayStr && (status === '受注済' || status === '運行完了');
         }
-        // 実績未報告：日付が過ぎている（本日より前）が「運行完了」になっていない受注済案件
         if (currentOpsFilter === 'unreported') {
           return Boolean(q.targetDate) && q.targetDate < todayStr && status === '受注済';
         }
@@ -1015,7 +1129,6 @@ try {
         return true;
       });
 
-      // ★追加：希望日時の近い順（日付順・昇順）にソートしてデフォルト表示にする
       filtered.sort((a, b) => {
         const timeA = a.sortTime || (a.targetDate ? new Date(a.targetDate + ' ' + (a.targetTime || '00:00')).getTime() : 0);
         const timeB = b.sortTime || (b.targetDate ? new Date(b.targetDate + ' ' + (b.targetTime || '00:00')).getTime() : 0);
@@ -1023,7 +1136,7 @@ try {
       });
 
       if (search) {
-        filtered = filtered.filter(q => 
+        filtered = filtered.filter(q =>
           q.id.toLowerCase().includes(search) ||
           q.userName.toLowerCase().includes(search) ||
           q.pickup.toLowerCase().includes(search) ||
@@ -1031,7 +1144,7 @@ try {
           (q.driverName && q.driverName.toLowerCase().includes(search))
         );
       }
-      
+
       if (filtered.length === 0) {
         container.innerHTML = "";
         empty.classList.remove("hidden");
@@ -1039,12 +1152,10 @@ try {
       }
       empty.classList.add("hidden");
       container.innerHTML = filtered.map(q => {
-        // 要対応案件の判定（ステータスが要対応、要対応フィルター中、または3日前(72時間以内)）
-        const isActionRequired = (q.status === '要対応') || 
-                                 (currentOpsFilter === 'action_required') || 
+        const isActionRequired = (q.status === '要対応') ||
+                                 (currentOpsFilter === 'action_required') ||
                                  (q.status === '募集中' && (checkWithin72h(q) || q.isUrgent || q.isWarning));
-        
-        // 要対応時は枠線と背景色を注意喚起トーンに変更
+
         const cardBorderBg = isActionRequired
           ? 'border-amber-300 bg-amber-50/40 shadow-xs'
           : 'border-slate-200 bg-white shadow-2xs';
@@ -1064,8 +1175,16 @@ try {
               <span class="text-xs sm:text-sm text-slate-500 font-medium">${q.targetDate || ''} ${q.targetTime || ''}</span>
             </div>
             <div class="text-xs text-slate-700 space-y-1">
-              <div>📍 <strong>${q.pickup || ''}</strong> ➔ <strong>${q.dropoff || ''}</strong></div>
-              <div>👤 利用者: <strong>${q.userName || ''} 様</strong> | 区分: ${q.tripPlan || '往復'}</div>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <i data-lucide="map-pin" class="h-3.5 w-3.5 text-blue-600 flex-shrink-0"></i>
+                <strong>${q.pickup || ''}</strong>
+                <i data-lucide="arrow-right" class="h-3.5 w-3.5 text-slate-400 flex-shrink-0"></i>
+                <strong>${q.dropoff || ''}</strong>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <i data-lucide="user" class="h-3.5 w-3.5 text-slate-500 flex-shrink-0"></i>
+                <span>利用者: <strong>${q.userName || ''} 様</strong> | 区分: ${q.tripPlan || '往復'}</span>
+              </div>
             </div>
             <div class="flex items-center justify-end gap-2 pt-2 border-t ${isActionRequired ? 'border-amber-200/60' : 'border-slate-100'}">
               <button
@@ -1074,7 +1193,7 @@ try {
                 class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition shadow-2xs"
               >
                 <i data-lucide="map-pin" class="h-3.5 w-3.5 text-blue-600"></i>
-                <span>詳細確認</span>
+                <span>詳細・ルート確認</span>
               </button>
               ${isActionRequired ? `
               <button
@@ -1093,7 +1212,6 @@ try {
       refreshLucide();
     }
 
-    // 活動記録ログのクイック期間セット関数
     function setLogRange(type) {
       const now = new Date();
       const y = now.getFullYear();
@@ -1132,7 +1250,6 @@ try {
 
       let logs = [...records];
 
-      // 1. 指定期間（開始日〜終了日）による絞り込み
       if (startStr || endStr) {
         logs = logs.filter(l => {
           if (!l.recordDate) return false;
@@ -1143,20 +1260,18 @@ try {
         });
       }
 
-      // 2. キーワード検索（案件番号・ドライバー名・同乗者名）
       if (search) {
-        logs = logs.filter(l => 
+        logs = logs.filter(l =>
           (l.questId && l.questId.toLowerCase().includes(search)) ||
           (l.driverName && l.driverName.toLowerCase().includes(search)) ||
           (l.passengers && l.passengers.toLowerCase().includes(search))
         );
       }
 
-      // 3. 日付が近い順（新しい順・降順）をデフォルトとしてソート
       logs.sort((a, b) => {
         const timeA = a.recordDate ? new Date(a.recordDate.replace(/-/g, '/')).getTime() : 0;
         const timeB = b.recordDate ? new Date(b.recordDate.replace(/-/g, '/')).getTime() : 0;
-        return timeB - timeA; // 降順（最新の日付が上）
+        return timeB - timeA;
       });
 
       if (logs.length === 0) {
@@ -1165,14 +1280,10 @@ try {
       }
 
       container.innerHTML = logs.map(l => {
-        // 元の records 配列におけるインデックスを取得
         const recordIndex = records.indexOf(l);
-
-        // 案件マスタ(quests)と紐付けて、同乗者・迎え場所・目的地を正確に取得
         const cleanQid = String(l.questId || '').replace(/[^0-9]/g, '');
         const q = quests.find(item => String(item.id).replace(/[^0-9]/g, '') === cleanQid);
 
-        // 同乗者の補正（病院名や施設名が入っている場合はマスタの利用者名を最優先）
         let passengerName = '登録利用者 様';
         if (q && q.userName) {
           passengerName = `${q.userName} 様`;
@@ -1182,7 +1293,6 @@ try {
 
         const pickupPlace = q ? q.pickup : '迎え場所未登録';
 
-        // 緯度経度の抽出（数値カラムまたはマップURLのqueryパラメータから取得）
         const extractCoords = (lat, lng, url) => {
           if (lat && lng && Number(lat) !== 0 && Number(lng) !== 0) {
             return { lat: Number(lat), lng: Number(lng) };
@@ -1206,6 +1316,7 @@ try {
         const arrLink = arrCoord
           ? `<button type="button" onclick="openGpsPopover(event, '登録到着地 (#${l.questId || ''})', ${arrCoord.lat}, ${arrCoord.lng}, '${arrGpsUrl}')" class="inline-flex items-center gap-1 font-bold text-blue-600 hover:text-blue-800 hover:underline transition"><span>登録到着地</span><i data-lucide="map-pin" class="h-3 w-3"></i></button>`
           : `<span class="text-slate-400 font-medium" title="GPS未記録">登録到着地</span>`;
+
         const fuelFeeNum = Number(l.fuelFee || 0);
         const otherExpenseNum = Number(l.otherExpense || 0);
         const totalPayout = fuelFeeNum + otherExpenseNum;
@@ -1221,7 +1332,6 @@ try {
         }
         if (!q) issues.push('運行管理マスタに該当案件なし');
 
-        // 状態バッジの生成（修正済み優先、未修正で不備があれば要確認）
         let statusBadgeHtml = '';
         if (l.isEdited) {
           statusBadgeHtml = `
@@ -1273,10 +1383,11 @@ try {
                 ${arrLink}
               </div>
             </div>
+
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-100 text-xs">
               <div>
                 <span class="text-slate-400 block text-[11px]">実走距離</span>
-                <strong class="font-mono text-sm text-slate-900">${Number(l.roundTripDistance || 0).toFixed(1)} km</strong>
+                <strong class="font-mono text-sm text-slate-900">${distNum.toFixed(1)} km</strong>
               </div>
               <div>
                 <span class="text-slate-400 block text-[11px]">ガソリン代</span>
@@ -1296,6 +1407,7 @@ try {
       }).join('');
       refreshLucide();
     }
+
     function switchRosterTab(tab) {
       currentRosterTab = tab;
       const btnDrivers = document.getElementById('subTabDrivers');
@@ -1331,13 +1443,13 @@ try {
                 <span class="text-sm font-black text-slate-900">${d.name} 様</span>
               </div>
               <span class="rounded-full px-2 py-0.5 text-[11px] font-bold ${d.hasLine ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' : 'bg-amber-50 text-amber-700 border border-amber-100'}">
-                ${d.hasLine ? '✓ LINE連携済' : 'LINE未連携'}
+                ${d.hasLine ? 'LINE連携済' : 'LINE未連携'}
               </span>
             </div>
             <div class="text-xs text-slate-600 space-y-1 pt-1">
-              <div>📞 電話: <a href="tel:${d.phone}" class="font-bold text-blue-600">${d.phone}</a></div>
-              <div>🏠 住所: ${d.address || '未登録'}</div>
-              <div>🚗 備考: ${d.note || 'なし'}</div>
+              <div class="flex items-center gap-1.5"><i data-lucide="phone" class="h-3.5 w-3.5 text-slate-400"></i><a href="tel:${d.phone}" class="font-bold text-blue-600">${d.phone}</a></div>
+              <div class="flex items-center gap-1.5"><i data-lucide="home" class="h-3.5 w-3.5 text-slate-400"></i><span>${d.address || '未登録'}</span></div>
+              <div class="flex items-center gap-1.5"><i data-lucide="car" class="h-3.5 w-3.5 text-slate-400"></i><span>${d.note || 'なし'}</span></div>
             </div>
           </div>
         `).join('');
@@ -1358,8 +1470,8 @@ try {
               <span class="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700 border border-blue-100">${u.userType || '本人申請'}</span>
             </div>
             <div class="text-xs text-slate-600 space-y-1 pt-1">
-              <div>📞 電話: <a href="tel:${u.phone}" class="font-bold text-blue-600">${u.phone}</a></div>
-              <div>🏠 住所: ${u.address || '未登録'}</div>
+              <div class="flex items-center gap-1.5"><i data-lucide="phone" class="h-3.5 w-3.5 text-slate-400"></i><a href="tel:${u.phone}" class="font-bold text-blue-600">${u.phone}</a></div>
+              <div class="flex items-center gap-1.5"><i data-lucide="home" class="h-3.5 w-3.5 text-slate-400"></i><span>${u.address || '未登録'}</span></div>
             </div>
           </div>
         `).join('');
@@ -1432,7 +1544,6 @@ try {
         totalYen += total;
       });
 
-      // 四捨五入整形
       totalFuel = Math.round(totalFuel);
       totalOther = Math.round(totalOther);
       totalYen = Math.round(totalYen);
@@ -1441,7 +1552,7 @@ try {
         driverMap[k].otherAmt = Math.round(driverMap[k].otherAmt);
         driverMap[k].totalAmt = Math.round(driverMap[k].totalAmt);
       });
-      
+
       if (document.getElementById('finTotalRuns')) document.getElementById('finTotalRuns').textContent = totalRuns + ' 回';
       if (document.getElementById('finTotalKm')) document.getElementById('finTotalKm').textContent = totalKm.toFixed(1) + ' km';
       if (document.getElementById('finTotalFuel')) document.getElementById('finTotalFuel').textContent = totalFuel.toLocaleString() + ' 円';
@@ -1471,8 +1582,342 @@ try {
         `;
       }).join('');
     }
+
     // ==========================================
-    // 🗺️ 案件詳細モーダル ＆ 地図・最寄りドライバー描画
+    // 会計・収支管理（出納帳 ＆ 円グラフ）制御
+    // ==========================================
+    function loadAccountingEntries() {
+      try {
+        const saved = localStorage.getItem(ACC_STORAGE_KEY);
+        accountingEntries = saved ? JSON.parse(saved) : [];
+      } catch (e) {
+        accountingEntries = [];
+      }
+    }
+
+    function saveAccountingEntriesLocal() {
+      try {
+        localStorage.setItem(ACC_STORAGE_KEY, JSON.stringify(accountingEntries));
+      } catch (e) {
+        console.warn('localStorage保存エラー:', e);
+      }
+    }
+
+    function getSelectedAccType() {
+      const checked = document.querySelector('input[name="accType"]:checked');
+      return checked ? checked.value : 'expense';
+    }
+
+    function updateAccMajorOptions() {
+      const type = getSelectedAccType();
+      const majorSel = document.getElementById('accMajorCategory');
+      if (!majorSel) return;
+      const majors = Object.keys(ACC_CATEGORIES[type] || {});
+      majorSel.innerHTML = majors.map(m => `<option value="${m}">${m}</option>`).join('');
+      updateAccSubOptions();
+    }
+
+    function updateAccSubOptions() {
+      const type = getSelectedAccType();
+      const majorSel = document.getElementById('accMajorCategory');
+      const subSel = document.getElementById('accSubCategory');
+      if (!majorSel || !subSel) return;
+      const subs = (ACC_CATEGORIES[type] && ACC_CATEGORIES[type][majorSel.value]) || [];
+      subSel.innerHTML = subs.map(s => `<option value="${s}">${s}</option>`).join('');
+    }
+
+    function setAccFilter(filter) {
+      currentAccFilter = filter;
+      document.querySelectorAll('.acc-filter-btn').forEach(btn => {
+        if (btn.getAttribute('data-filter') === filter) {
+          btn.className = "acc-filter-btn rounded-lg px-3 py-1 text-xs font-bold bg-slate-900 text-white";
+        } else {
+          btn.className = "acc-filter-btn rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100";
+        }
+      });
+      renderAccountingPage();
+    }
+
+    function addAccountingEntry() {
+      const type = getSelectedAccType();
+      const date = document.getElementById('accDate').value;
+      const major = document.getElementById('accMajorCategory').value;
+      const sub = document.getElementById('accSubCategory').value;
+      const amount = Math.round(Number(document.getElementById('accAmount').value || 0));
+      const description = document.getElementById('accDescription').value.trim();
+
+      if (!date || !major || !sub || !description || amount <= 0) {
+        showToast('すべての項目を正しく入力してください', 'warning');
+        return;
+      }
+
+      const entry = {
+        id: 'AC-' + Date.now(),
+        type: type,
+        date: date,
+        majorCategory: major,
+        subCategory: sub,
+        description: description,
+        amount: amount,
+        isAuto: false
+      };
+
+      accountingEntries.unshift(entry);
+      saveAccountingEntriesLocal();
+
+      // フォームリセット（日付と区分は維持）
+      document.getElementById('accAmount').value = '';
+      document.getElementById('accDescription').value = '';
+
+      renderAccountingPage();
+      showToast(`${type === 'income' ? '収入' : '支出'}を登録しました（${amount.toLocaleString()}円）`);
+
+      // バックグラウンドでGASへ送信（対応関数が実装済みの場合はシートにも保存）
+      try {
+        fetch(GAS_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain' },
+          body: JSON.stringify({ action: 'saveAccountingEntry', entry: entry })
+        }).catch(() => {});
+      } catch (e) {}
+    }
+
+    function deleteAccountingEntry(id) {
+      if (!confirm('この収支明細を削除しますか？')) return;
+      accountingEntries = accountingEntries.filter(item => item.id !== id);
+      saveAccountingEntriesLocal();
+      renderAccountingPage();
+      showToast('収支明細を削除しました');
+
+      try {
+        fetch(GAS_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain' },
+          body: JSON.stringify({ action: 'deleteAccountingEntry', id: id })
+        }).catch(() => {});
+      } catch (e) {}
+    }
+
+    function getCombinedAccountingEntries() {
+      const list = [...accountingEntries];
+      const includeAuto = document.getElementById('accAutoLinkToggle')?.checked;
+
+      if (includeAuto && records.length > 0) {
+        const autoFuel = Math.round(records.reduce((sum, r) => sum + Number(r.fuelFee || 0), 0));
+        const autoOther = Math.round(records.reduce((sum, r) => sum + Number(r.otherExpense || 0), 0));
+
+        if (autoFuel > 0) {
+          list.push({
+            id: 'AUTO-FUEL',
+            type: 'expense',
+            date: '自動集計',
+            majorCategory: '市補助金対象',
+            subCategory: '燃料費',
+            description: `活動記録ログ連動（ガソリン代・全${records.length}運行分）`,
+            amount: autoFuel,
+            isAuto: true
+          });
+        }
+        if (autoOther > 0) {
+          list.push({
+            id: 'AUTO-OTHER',
+            type: 'expense',
+            date: '自動集計',
+            majorCategory: '市補助金対象',
+            subCategory: '道路通行料・駐車場代',
+            description: '活動記録ログ連動（立替実費合計）',
+            amount: autoOther,
+            isAuto: true
+          });
+        }
+      }
+      return list;
+    }
+
+    function escapeHtmlAcc(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function renderAccountingPage() {
+      const allEntries = getCombinedAccountingEntries();
+      const totalIncome = allEntries.filter(e => e.type === 'income').reduce((s, e) => s + Number(e.amount || 0), 0);
+      const totalExpense = allEntries.filter(e => e.type === 'expense').reduce((s, e) => s + Number(e.amount || 0), 0);
+      const balance = totalIncome - totalExpense;
+
+      const incEl = document.getElementById('accTotalIncome');
+      const expEl = document.getElementById('accTotalExpense');
+      const balEl = document.getElementById('accBalance');
+      const noteEl = document.getElementById('accBalanceNote');
+
+      if (incEl) incEl.textContent = `${totalIncome.toLocaleString()} 円`;
+      if (expEl) expEl.textContent = `${totalExpense.toLocaleString()} 円`;
+      if (balEl) {
+        balEl.textContent = `${balance.toLocaleString()} 円`;
+        balEl.className = `mt-2 text-2xl font-black font-mono ${balance < 0 ? 'text-rose-600' : 'text-slate-900'}`;
+      }
+      if (noteEl) {
+        if (totalIncome === 0 && totalExpense === 0) noteEl.textContent = '収支未入力';
+        else if (balance > 0) noteEl.textContent = '黒字（収入が上回っています）';
+        else if (balance < 0) noteEl.textContent = '赤字（支出が上回っています）';
+        else noteEl.textContent = '収支均衡（差額 0円）';
+      }
+
+      // 明細テーブル描画
+      const tbody = document.getElementById('accountingTableBody');
+      if (tbody) {
+        let filtered = allEntries;
+        if (currentAccFilter === 'income') filtered = allEntries.filter(e => e.type === 'income');
+        if (currentAccFilter === 'expense') filtered = allEntries.filter(e => e.type === 'expense');
+
+        // 手入力は日付降順、自動集計は先頭に表示
+        filtered.sort((a, b) => {
+          if (a.isAuto && !b.isAuto) return -1;
+          if (!a.isAuto && b.isAuto) return 1;
+          return String(b.date).localeCompare(String(a.date));
+        });
+
+        if (filtered.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400">該当する収支データがありません</td></tr>`;
+        } else {
+          tbody.innerHTML = filtered.map(e => {
+            const isIncome = e.type === 'income';
+            const typeBadge = isIncome
+              ? '<span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200">収入</span>'
+              : '<span class="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700 border border-rose-200">支出</span>';
+            const autoBadge = e.isAuto
+              ? ' <span class="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-blue-700 border border-blue-100">連動</span>'
+              : '';
+            const actionHtml = e.isAuto
+              ? '<span class="text-slate-300 text-[10px]">自動</span>'
+              : `<button type="button" onclick="deleteAccountingEntry('${e.id}')" class="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition" title="削除"><i data-lucide="trash-2" class="h-3.5 w-3.5"></i></button>`;
+
+            return `
+              <tr class="hover:bg-slate-50 transition">
+                <td class="py-3 px-3 font-mono whitespace-nowrap">${escapeHtmlAcc(e.date)}</td>
+                <td class="py-3 px-3">${typeBadge}${autoBadge}</td>
+                <td class="py-3 px-3 font-medium text-slate-600">${escapeHtmlAcc(e.majorCategory)}</td>
+                <td class="py-3 px-3 font-bold text-slate-900">${escapeHtmlAcc(e.subCategory)}</td>
+                <td class="py-3 px-3 text-slate-700">${escapeHtmlAcc(e.description)}</td>
+                <td class="py-3 px-3 text-right font-mono font-bold whitespace-nowrap ${isIncome ? 'text-emerald-700' : 'text-rose-700'}">
+                  ${isIncome ? '+' : '-'}${Number(e.amount || 0).toLocaleString()} 円
+                </td>
+                <td class="py-3 px-3 text-center">${actionHtml}</td>
+              </tr>
+            `;
+          }).join('');
+        }
+      }
+
+      renderAccountingCharts(totalIncome, totalExpense, allEntries);
+      refreshLucide();
+    }
+
+    function renderAccountingCharts(totalIncome, totalExpense, allEntries) {
+      if (typeof Chart === 'undefined') return;
+
+      // 1. 収支バランス円グラフ
+      const balCanvas = document.getElementById('accBalanceChart');
+      const balEmpty = document.getElementById('accBalanceChartEmpty');
+      if (balCanvas && balEmpty) {
+        if (totalIncome === 0 && totalExpense === 0) {
+          balEmpty.classList.remove('hidden');
+          if (accBalanceChartInstance) {
+            accBalanceChartInstance.destroy();
+            accBalanceChartInstance = null;
+          }
+        } else {
+          balEmpty.classList.add('hidden');
+          if (accBalanceChartInstance) accBalanceChartInstance.destroy();
+          accBalanceChartInstance = new Chart(balCanvas, {
+            type: 'doughnut',
+            data: {
+              labels: ['収入', '支出'],
+              datasets: [{
+                data: [totalIncome, totalExpense],
+                backgroundColor: ['#059669', '#e11d48'],
+                borderColor: '#ffffff',
+                borderWidth: 2
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              cutout: '58%',
+              plugins: {
+                legend: { position: 'bottom', labels: { font: { size: 13, weight: 'bold' }, padding: 14 } },
+                tooltip: {
+                  callbacks: {
+                    label: (ctx) => {
+                      const val = ctx.parsed || 0;
+                      const sum = totalIncome + totalExpense;
+                      const pct = sum > 0 ? ((val / sum) * 100).toFixed(1) : '0.0';
+                      return ` ${ctx.label}: ${val.toLocaleString()} 円 (${pct}%)`;
+                    }
+                  }
+                }
+              }
+            }
+          });
+        }
+      }
+
+      // 2. 支出科目別内訳円グラフ
+      const expCanvas = document.getElementById('accExpenseChart');
+      const expEmpty = document.getElementById('accExpenseChartEmpty');
+      if (expCanvas && expEmpty) {
+        const expByCat = {};
+        allEntries.filter(e => e.type === 'expense').forEach(e => {
+          expByCat[e.subCategory] = (expByCat[e.subCategory] || 0) + Number(e.amount || 0);
+        });
+        const labels = Object.keys(expByCat);
+        const values = labels.map(k => expByCat[k]);
+
+        if (labels.length === 0) {
+          expEmpty.classList.remove('hidden');
+          if (accExpenseChartInstance) {
+            accExpenseChartInstance.destroy();
+            accExpenseChartInstance = null;
+          }
+        } else {
+          expEmpty.classList.add('hidden');
+          if (accExpenseChartInstance) accExpenseChartInstance.destroy();
+          const palette = ['#2563eb', '#0ea5e9', '#6366f1', '#14b8a6', '#f59e0b', '#ec4899', '#8b5cf6', '#64748b', '#0f172a', '#84cc16'];
+          accExpenseChartInstance = new Chart(expCanvas, {
+            type: 'doughnut',
+            data: {
+              labels: labels,
+              datasets: [{
+                data: values,
+                backgroundColor: labels.map((_, i) => palette[i % palette.length]),
+                borderColor: '#ffffff',
+                borderWidth: 2
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              cutout: '52%',
+              plugins: {
+                legend: { position: 'bottom', labels: { font: { size: 12, weight: 'bold' }, padding: 10 } },
+                tooltip: {
+                  callbacks: {
+                    label: (ctx) => {
+                      const val = ctx.parsed || 0;
+                      const sum = values.reduce((a, b) => a + b, 0);
+                      const pct = sum > 0 ? ((val / sum) * 100).toFixed(1) : '0.0';
+                      return ` ${ctx.label}: ${val.toLocaleString()} 円 (${pct}%)`;
+                    }
+                  }
+                }
+              }
+            }
+          });
+        }
+      }
+    }
+
+    // ==========================================
+    // 案件詳細モーダル ＆ 地図・最寄りドライバー描画
     // ==========================================
     let questMapInstance = null;
     let questMapMarkers = [];
@@ -1491,24 +1936,18 @@ try {
       document.getElementById('modalQuestUserName').textContent = q.userName || '登録利用者';
       document.getElementById('modalQuestNote').textContent = q.note || '特になし';
 
-      const modal = document.getElementById('questDetailModal');
-      modal.classList.remove('hidden');
+      document.getElementById('questDetailModal').classList.remove('hidden');
       refreshLucide();
 
-      // 地図コンテナの初期化
       setTimeout(() => {
         initOrUpdateDetailMap(q);
       }, 200);
-
-      // 最寄りドライバー上位3名の取得
-      fetchTopNearbyDrivers(q);
     }
 
     function closeQuestDetailModal() {
       document.getElementById('questDetailModal').classList.add('hidden');
     }
 
-    // Leaflet地図の初期化・道路ルート描画（Google Maps実走点列連携）
     async function initOrUpdateDetailMap(q) {
       const mapContainer = document.getElementById('questDetailMap');
       if (!mapContainer) return;
@@ -1523,23 +1962,20 @@ try {
         questMapInstance.invalidateSize();
       }
 
-      // 既存マーカークリア
       questMapMarkers.forEach(m => questMapInstance.removeLayer(m));
       questMapMarkers = [];
       if (questMapPolyline) questMapInstance.removeLayer(questMapPolyline);
 
-      // GASのgetNearbyDriversから取得したデータで描画
       loadRouteAndNearbyDrivers(q);
     }
 
-    // Google Maps道路ルート ＆ 最寄りドライバー上位3名の描画
     async function loadRouteAndNearbyDrivers(q) {
       const container = document.getElementById('nearbyDriversContainer');
       const loader = document.getElementById('nearbyLoadingText');
       if (container) {
         container.innerHTML = `
           <div class="col-span-full py-4 text-center text-xs text-slate-400">
-            <i data-lucide="loader-2" class="h-4 w-4 animate-spin inline-block mr-1"></i>Google Mapsより道路ルートと近隣ドライバーを取得中...
+            <i data-lucide="loader-2" class="h-4 w-4 animate-spin inline-block mr-1"></i>道路ルートと近隣ドライバーを取得中...
           </div>`;
       }
       if (loader) loader.classList.remove('hidden');
@@ -1553,7 +1989,6 @@ try {
 
         const boundsCoords = [];
 
-        // 1. 出発地マーカーの設置
         if (data && data.pickupCoords) {
           const pCoord = [Number(data.pickupCoords.lat), Number(data.pickupCoords.lng)];
           const pMarker = L.marker(pCoord).addTo(questMapInstance)
@@ -1562,7 +1997,6 @@ try {
           boundsCoords.push(pCoord);
         }
 
-        // 2. 目的地マーカーの設置（店舗名・施設名もGoogle Geocoderでピン打ち）
         if (data && data.dropoffCoords) {
           const dCoord = [Number(data.dropoffCoords.lat), Number(data.dropoffCoords.lng)];
           const dMarker = L.marker(dCoord).addTo(questMapInstance)
@@ -1571,8 +2005,6 @@ try {
           boundsCoords.push(dCoord);
         }
 
-        // 3. 道路に沿った自動車ルート（Polyline）を描画
-        // 3. 道路に沿った自動車ルート（実走道路形状）を描画
         if (data && data.pickupCoords && data.dropoffCoords) {
           const pLat = Number(data.pickupCoords.lat);
           const pLng = Number(data.pickupCoords.lng);
@@ -1580,16 +2012,14 @@ try {
           const dLng = Number(data.dropoffCoords.lng);
 
           try {
-            // OSRMドライブルーティングAPIで道路形状の点列（GeoJSON）を取得
             const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${pLng},${pLat};${dLng},${dLat}?overview=full&geometries=geojson`;
             const routeRes = await fetch(osrmUrl);
             const routeData = await routeRes.json();
 
             if (routeData && routeData.routes && routeData.routes.length > 0) {
-              // [lng, lat] を Leaflet用の [lat, lng] に変換
               const latLngs = routeData.routes[0].geometry.coordinates.map(coord => [coord[1], coord[0]]);
               questMapPolyline = L.polyline(latLngs, {
-                color: '#2563eb', // デジタル庁・ブランドブルー
+                color: '#2563eb',
                 weight: 5,
                 opacity: 0.85,
                 lineJoin: 'round'
@@ -1598,7 +2028,6 @@ try {
               throw new Error('OSRMルート点列なし');
             }
           } catch (routeErr) {
-            // フォールバック：GASのroutePointsまたは直線
             const fallbackPoints = (data.routePoints && data.routePoints.length > 1)
               ? data.routePoints
               : [[pLat, pLng], [dLat, dLng]];
@@ -1611,7 +2040,6 @@ try {
           }
         }
 
-        // 4. 近隣ドライバー上位3名を地図上にプロット ＆ カード一覧描画
         let top3 = (data && data.success && data.top3Drivers) ? data.top3Drivers : [];
         if (top3.length === 0 && Array.isArray(drivers) && drivers.length > 0) {
           top3 = drivers.slice(0, 3).map((d, idx) => ({ ...d, distanceKm: (idx + 1) * 2.5 }));
@@ -1622,7 +2050,6 @@ try {
           const rankLabels = ['第1位', '第2位', '第3位'];
 
           container.innerHTML = top3.map((d, idx) => {
-            // 地図上に近隣ドライバー位置をプロット（エメラルドグリーンの円形マーカー）
             if (d.lat && d.lng) {
               const driverCoord = [Number(d.lat), Number(d.lng)];
               const drvMarker = L.circleMarker(driverCoord, {
@@ -1660,7 +2087,6 @@ try {
                     type="button"
                     onclick="copyLineRequestText('${q.id}', '${q.targetDate || ''} ${q.targetTime || ''}', '${q.pickup || ''}', '${q.dropoff || ''}', '${q.tripPlan || '往復'}', '${q.userName || ''}')"
                     class="rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-700 hover:bg-slate-200 transition"
-                    title="LINE打診文コピー"
                   >
                     打診文コピー
                   </button>
@@ -1672,7 +2098,6 @@ try {
           container.innerHTML = `<div class="col-span-full py-4 text-center text-xs text-slate-400">登録ドライバーが見つかりませんでした</div>`;
         }
 
-        // 出発地・目的地・ドライバーがすべて収まるようにズーム調整
         if (boundsCoords.length > 0) {
           questMapInstance.fitBounds(boundsCoords, { padding: [50, 50] });
         }
@@ -1685,6 +2110,10 @@ try {
       }
       refreshLucide();
     }
+
+    // ==========================================
+    // ドライバー登録モーダル
+    // ==========================================
     function openDriverRegisterModal() {
       const sel = document.getElementById('preRegSelect');
       if (sel) {
@@ -1732,19 +2161,166 @@ try {
         const data = await res.json();
         hideBlockingLoading();
         if (data && data.success) {
-          alert('正式ドライバーとして登録しました！');
+          showToast('正式ドライバーとして登録しました');
           closeDriverRegisterModal();
           fetchDashboardData(false);
         } else {
-          alert('登録失敗: ' + (data ? data.message : '不明なエラー'));
+          showToast('登録失敗: ' + (data ? data.message : '不明なエラー'), 'warning');
         }
       } catch (e) {
         hideBlockingLoading();
-        console.error("ドライバー登録通信エラー:", e);
-        alert('通信エラー: ' + e.message);
+        showToast('通信エラー: ' + e.message, 'warning');
       }
     }
 
+    // ==========================================
+    // 活動記録ログ修正モーダル
+    // ==========================================
+    function openEditLogModal(index) {
+      if (index === undefined || index < 0 || !records[index]) return;
+      const log = records[index];
+
+      document.getElementById('editLogIndex').value = index;
+      document.getElementById('editLogQuestBadge').textContent = `#${log.questId || '----'}`;
+      document.getElementById('editLogDriverName').textContent = `${log.driverName || '不明'} 様 (#${log.driverId || ''})`;
+      document.getElementById('editLogDate').textContent = log.recordDate || '';
+
+      document.getElementById('editLogDistance').value = Number(log.roundTripDistance || 0);
+      document.getElementById('editLogFuelFee').value = Number(log.fuelFee || 0);
+      document.getElementById('editLogOtherExpense').value = Number(log.otherExpense || 0);
+
+      recalcEditLogTotal();
+      document.getElementById('editLogModal').classList.remove('hidden');
+      refreshLucide();
+    }
+
+    function closeEditLogModal() {
+      document.getElementById('editLogModal').classList.add('hidden');
+    }
+
+    function recalcEditLogFee() {
+      const dist = parseFloat(document.getElementById('editLogDistance').value) || 0;
+      document.getElementById('editLogFuelFee').value = Math.round(dist * 20);
+      recalcEditLogTotal();
+    }
+
+    function recalcEditLogTotal() {
+      const fuel = parseFloat(document.getElementById('editLogFuelFee').value) || 0;
+      const other = parseFloat(document.getElementById('editLogOtherExpense').value) || 0;
+      document.getElementById('editLogTotalDisplay').textContent = `${Math.round(fuel + other).toLocaleString()} 円`;
+    }
+
+    async function submitEditLog() {
+      const index = parseInt(document.getElementById('editLogIndex').value, 10);
+      if (isNaN(index) || !records[index]) return;
+
+      const newDist = parseFloat(document.getElementById('editLogDistance').value) || 0;
+      const newFuel = parseFloat(document.getElementById('editLogFuelFee').value) || 0;
+      const newOther = parseFloat(document.getElementById('editLogOtherExpense').value) || 0;
+      const newTotal = Math.round(newFuel + newOther);
+
+      records[index].roundTripDistance = newDist;
+      records[index].fuelFee = newFuel;
+      records[index].otherExpense = newOther;
+      records[index].totalFee = newTotal;
+      records[index].isEdited = true;
+
+      renderLogsList();
+      renderFinanceSummary();
+      renderAccountingPage();
+      closeEditLogModal();
+      showToast('修正を反映しました');
+
+      try {
+        const payload = {
+          action: 'updateActivityRecord',
+          questId: records[index].questId,
+          recordDate: records[index].recordDate,
+          driverId: records[index].driverId,
+          roundTripDistance: newDist,
+          fuelFee: newFuel,
+          otherExpense: newOther,
+          totalFee: newTotal
+        };
+        fetch(GAS_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain' },
+          body: JSON.stringify(payload)
+        })
+        .then(res => res.json())
+        .then(data => {
+          if (data && !data.success) {
+            showToast('スプレッドシートへの保存に失敗しました: ' + (data.message || ''), 'warning');
+          }
+        })
+        .catch(err => console.warn('GAS更新送信失敗:', err));
+      } catch (e) {}
+    }
+
+    // ==========================================
+    // GPS吹き出し小ウィンドウ制御（単一インスタンス使い回し）
+    // ==========================================
+    let gpsMiniMapInstance = null;
+    let gpsMiniMapMarker = null;
+
+    function openGpsPopover(event, title, lat, lng, extUrl) {
+      event.stopPropagation();
+      const popover = document.getElementById('gpsMapPopover');
+      if (!popover) return;
+
+      document.getElementById('gpsPopoverTitle').textContent = title;
+      document.getElementById('gpsPopoverExtLink').href = extUrl || `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+      document.getElementById('gpsPopoverCoordsText').textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+
+      popover.classList.remove('hidden');
+      const rect = event.currentTarget.getBoundingClientRect();
+      const popWidth = popover.offsetWidth || 300;
+      const popHeight = popover.offsetHeight || 240;
+
+      let left = rect.left;
+      if (left + popWidth > window.innerWidth - 16) left = window.innerWidth - popWidth - 16;
+      if (left < 16) left = 16;
+
+      let top = rect.bottom + 8;
+      if (top + popHeight > window.innerHeight - 16) top = Math.max(16, rect.top - popHeight - 8);
+
+      popover.style.left = `${left}px`;
+      popover.style.top = `${top}px`;
+      refreshLucide();
+
+      setTimeout(() => {
+        if (!gpsMiniMapInstance) {
+          gpsMiniMapInstance = L.map('gpsMiniMap', {
+            zoomControl: true,
+            attributionControl: false
+          }).setView([lat, lng], 15);
+          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 18
+          }).addTo(gpsMiniMapInstance);
+        } else {
+          gpsMiniMapInstance.invalidateSize();
+          gpsMiniMapInstance.setView([lat, lng], 15);
+        }
+        if (gpsMiniMapMarker) gpsMiniMapInstance.removeLayer(gpsMiniMapMarker);
+        gpsMiniMapMarker = L.marker([lat, lng]).addTo(gpsMiniMapInstance);
+      }, 50);
+    }
+
+    function closeGpsPopover() {
+      const popover = document.getElementById('gpsMapPopover');
+      if (popover) popover.classList.add('hidden');
+    }
+
+    document.addEventListener('click', (e) => {
+      const popover = document.getElementById('gpsMapPopover');
+      if (popover && !popover.classList.contains('hidden') && !popover.contains(e.target)) {
+        closeGpsPopover();
+      }
+    });
+
+    // ==========================================
+    // 受領書 ＆ 市提出用実績報告書印刷
+    // ==========================================
     function getEnvelopeBreakdown(amount) {
       let rem = amount;
       const b = { 10000: 0, 5000: 0, 1000: 0, 500: 0, 100: 0, 50: 0, 10: 0 };
@@ -1767,183 +2343,10 @@ try {
       return parts.length > 0 ? parts.join(' / ') : 'なし';
     }
 
-    // ==========================================
-    // ✏️ 活動記録ログ修正モーダル制御 ＆ 即時再計算
-    // ==========================================
-    function openEditLogModal(index) {
-      if (index === undefined || index < 0 || !records[index]) return;
-      const log = records[index];
-
-      document.getElementById('editLogIndex').value = index;
-      document.getElementById('editLogQuestBadge').textContent = `#${log.questId || '----'}`;
-      document.getElementById('editLogDriverName').textContent = `${log.driverName || '不明'} 様 (#${log.driverId || ''})`;
-      document.getElementById('editLogDate').textContent = log.recordDate || '';
-
-      const dist = Number(log.roundTripDistance || 0);
-      const fuel = Number(log.fuelFee || 0);
-      const other = Number(log.otherExpense || 0);
-
-      document.getElementById('editLogDistance').value = dist;
-      document.getElementById('editLogFuelFee').value = fuel;
-      document.getElementById('editLogOtherExpense').value = other;
-
-      recalcEditLogTotal();
-
-      document.getElementById('editLogModal').classList.remove('hidden');
-      refreshLucide();
-    }
-
-    function closeEditLogModal() {
-      document.getElementById('editLogModal').classList.add('hidden');
-    }
-
-    // ==========================================
-    // 📍 GPS吹き出し小ウィンドウ制御（単一インスタンス使い回し）
-    // ==========================================
-    let gpsMiniMapInstance = null;
-    let gpsMiniMapMarker = null;
-
-    function openGpsPopover(event, title, lat, lng, extUrl) {
-      event.stopPropagation();
-      const popover = document.getElementById('gpsMapPopover');
-      if (!popover) return;
-
-      document.getElementById('gpsPopoverTitle').textContent = title;
-      document.getElementById('gpsPopoverExtLink').href = extUrl || `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
-      document.getElementById('gpsPopoverCoordsText').textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
-
-      // クリック位置の近くに吹き出しを配置（画面端からはみ出さないよう自動補正）
-      popover.classList.remove('hidden');
-      const rect = event.currentTarget.getBoundingClientRect();
-      const popWidth = popover.offsetWidth || 300;
-      const popHeight = popover.offsetHeight || 240;
-
-      let left = rect.left;
-      if (left + popWidth > window.innerWidth - 16) {
-        left = window.innerWidth - popWidth - 16;
-      }
-      if (left < 16) left = 16;
-
-      let top = rect.bottom + 8;
-      if (top + popHeight > window.innerHeight - 16) {
-        top = Math.max(16, rect.top - popHeight - 8);
-      }
-
-      popover.style.left = `${left}px`;
-      popover.style.top = `${top}px`;
-      refreshLucide();
-
-      // Leafletミニ地図の初回のみ生成・2回目以降は座標移動のみ
-      setTimeout(() => {
-        if (!gpsMiniMapInstance) {
-          gpsMiniMapInstance = L.map('gpsMiniMap', {
-            zoomControl: true,
-            attributionControl: false
-          }).setView([lat, lng], 15);
-          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            maxZoom: 18
-          }).addTo(gpsMiniMapInstance);
-        } else {
-          gpsMiniMapInstance.invalidateSize();
-          gpsMiniMapInstance.setView([lat, lng], 15);
-        }
-
-        if (gpsMiniMapMarker) {
-          gpsMiniMapInstance.removeLayer(gpsMiniMapMarker);
-        }
-        gpsMiniMapMarker = L.marker([lat, lng]).addTo(gpsMiniMapInstance);
-      }, 50);
-    }
-
-    function closeGpsPopover() {
-      const popover = document.getElementById('gpsMapPopover');
-      if (popover) popover.classList.add('hidden');
-    }
-
-    // 吹き出しの外側をクリックしたら自動で閉じる
-    document.addEventListener('click', (e) => {
-      const popover = document.getElementById('gpsMapPopover');
-      if (popover && !popover.classList.contains('hidden') && !popover.contains(e.target)) {
-        closeGpsPopover();
-      }
-    });
-    
-    // 距離入力時に実費（20円/km）を自動計算
-    function recalcEditLogFee() {
-      const dist = parseFloat(document.getElementById('editLogDistance').value) || 0;
-      const fuelFee = Math.round(dist * 20);
-      document.getElementById('editLogFuelFee').value = fuelFee;
-      recalcEditLogTotal();
-    }
-
-    // 支給総額（実費 + その他実費）の表示更新
-    function recalcEditLogTotal() {
-      const fuel = parseFloat(document.getElementById('editLogFuelFee').value) || 0;
-      const other = parseFloat(document.getElementById('editLogOtherExpense').value) || 0;
-      const total = Math.round(fuel + other);
-      document.getElementById('editLogTotalDisplay').textContent = `${total.toLocaleString()} 円`;
-    }
-
-    // 修正内容の保存実行
-    async function submitEditLog() {
-      const index = parseInt(document.getElementById('editLogIndex').value, 10);
-      if (isNaN(index) || !records[index]) return;
-
-      const newDist = parseFloat(document.getElementById('editLogDistance').value) || 0;
-      const newFuel = parseFloat(document.getElementById('editLogFuelFee').value) || 0;
-      const newOther = parseFloat(document.getElementById('editLogOtherExpense').value) || 0;
-      const newTotal = Math.round(newFuel + newOther);
-
-      // 1. ローカル配列データを即時更新（修正済みフラグを付与）
-      records[index].roundTripDistance = newDist;
-      records[index].fuelFee = newFuel;
-      records[index].otherExpense = newOther;
-      records[index].totalFee = newTotal;
-      records[index].isEdited = true;
-
-      // 2. 表示中の一覧および「④ 清算・受領書印刷」の集計データを即時再レンダリング
-      renderLogsList();
-      renderFinanceSummary();
-      closeEditLogModal();
-
-      // 指定の完了トーストを即時表示
-      showToast('修正を反映しました');
-
-      // 3. バックグラウンドでGAS（スプレッドシート）にも更新を非同期保存
-      try {
-        const payload = {
-          action: 'updateActivityRecord',
-          questId: records[index].questId,
-          recordDate: records[index].recordDate,
-          driverId: records[index].driverId,
-          roundTripDistance: newDist,
-          fuelFee: newFuel,
-          otherExpense: newOther,
-          totalFee: newTotal
-        };
-
-        fetch(GAS_API_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain' },
-          body: JSON.stringify(payload)
-        })
-        .then(res => res.json())
-        .then(data => {
-          if (data && !data.success) {
-            showToast('スプレッドシートへの保存に失敗しました: ' + (data.message || ''), 'warning');
-          }
-        })
-        .catch(err => {
-          console.warn('GASへの活動記録修正送信バックグラウンド失敗:', err);
-        });
-      } catch (e) {
-        console.warn('通信例外:', e);
-      }
-    }
     function printVouchers() {
       const targetRecords = getFilteredRecords();
       if (targetRecords.length === 0) {
-        alert('印刷対象の活動記録（指定期間内）がありません。');
+        showToast('印刷対象の活動記録（指定期間内）がありません', 'warning');
         return;
       }
 
@@ -1966,7 +2369,6 @@ try {
 
       const listArea = document.getElementById('voucherListArea');
       listArea.innerHTML = "";
-      
       const driverKeys = Object.keys(driverMap);
       let grandTotalPayout = 0;
       const bankTotals = { 10000: 0, 5000: 0, 1000: 0, 500: 0, 100: 0, 50: 0, 10: 0 };
@@ -1983,7 +2385,6 @@ try {
         const ticket = document.createElement('div');
         ticket.className = "voucher-ticket border-2 border-slate-800 p-6 rounded-2xl mb-6 bg-white shadow-sm";
         ticket.style.cssText = "page-break-inside: avoid; height: 95mm; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between;";
-        
         ticket.innerHTML = `
           <div>
             <div class="flex justify-between items-center border-b-2 border-slate-800 pb-2 mb-3">
@@ -2021,7 +2422,6 @@ try {
         const denomSheet = document.createElement("div");
         denomSheet.className = "denom-summary-sheet border border-slate-300 rounded-lg p-6 bg-white mt-6";
         denomSheet.style.pageBreakInside = "avoid";
-
         denomSheet.innerHTML = `
           <div class="border-b-2 border-slate-900 pb-3 mb-4">
             <div class="flex justify-between items-center text-xs text-slate-500 font-mono">
@@ -2032,12 +2432,10 @@ try {
               実費弁償 金種別集計表（銀行両替・事務局準備用控え）
             </h2>
           </div>
-
           <div class="flex justify-between items-baseline mb-4 text-xs">
             <div>対象ドライバー数: <strong class="font-mono text-sm">${driverKeys.length}</strong> 名</div>
             <div>支給総額合計: <strong class="font-mono text-xl font-black text-slate-900 ml-2">¥ ${grandTotalPayout.toLocaleString()} -</strong></div>
           </div>
-
           <div class="mb-5">
             <h3 class="text-xs font-bold text-slate-800 mb-2">■ 銀行両替・準備 必要枚数</h3>
             <table class="w-full text-center text-xs border-collapse border border-slate-300">
@@ -2067,7 +2465,6 @@ try {
               </tbody>
             </table>
           </div>
-
           <div>
             <h3 class="text-xs font-bold text-slate-800 mb-2">■ 各自封筒 封入内訳明細</h3>
             <table class="w-full text-left text-[11px] border-collapse border border-slate-300">
@@ -2168,7 +2565,7 @@ try {
         const item = monthlyData[m];
         const dests = [...new Set(item.destinations)];
         let destText = dests.length > 0 ? (dests.slice(0, 2).join('、') + (dests.length > 2 ? ' 等' : '')) : (item.trips > 0 ? "通院・買物支援等" : "―");
-        
+
         return `
           <tr class="hover:bg-slate-50 text-center">
             <td class="py-2 px-1.5 border border-slate-300 font-bold">${m}月</td>
@@ -2185,7 +2582,7 @@ try {
       refreshLucide();
     }
 
-    // タブ切替イベントリスナー (引き継ぎ書準拠の4タブ対応)
+    // タブ切替イベントリスナー（5タブ対応）
     document.querySelectorAll('.main-tab-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('.main-tab-btn').forEach(b => {
@@ -2196,28 +2593,33 @@ try {
         const tab = btn.getAttribute('data-tab');
         document.getElementById('tabContentOps').classList.add('hidden');
         document.getElementById('tabContentLogs').classList.add('hidden');
-        document.getElementById('tabContentFinance').classList.add('hidden');
         document.getElementById('tabContentRoster').classList.add('hidden');
+        document.getElementById('tabContentFinance').classList.add('hidden');
+        document.getElementById('tabContentAccounting').classList.add('hidden');
 
         if (tab === 'ops') document.getElementById('tabContentOps').classList.remove('hidden');
         if (tab === 'logs') {
           document.getElementById('tabContentLogs').classList.remove('hidden');
           renderLogsList();
         }
-        if (tab === 'finance') {
-          document.getElementById('tabContentFinance').classList.remove('hidden');
-          renderFinanceSummary();
-        }
         if (tab === 'roster') {
           document.getElementById('tabContentRoster').classList.remove('hidden');
           updateSubsidyMeter();
           renderRosterList();
         }
+        if (tab === 'finance') {
+          document.getElementById('tabContentFinance').classList.remove('hidden');
+          renderFinanceSummary();
+        }
+        if (tab === 'accounting') {
+          document.getElementById('tabContentAccounting').classList.remove('hidden');
+          renderAccountingPage();
+        }
         refreshLucide();
       });
     });
 
-    // コード更新日時（ファイルの最終更新日時）をビルドバージョン形式で自動反映する関数
+    // コード更新日時（ファイルの最終更新日時）をビルドバージョン形式で自動反映
     function updateCodeVersionDate() {
       const badge = document.getElementById('codeUpdateDate');
       if (!badge) return;
@@ -2233,11 +2635,16 @@ try {
           return;
         }
       } catch (e) {}
-      badge.textContent = 'Update 202611120950';
+      badge.textContent = 'Update 202612180832';
     }
+
     window.addEventListener('DOMContentLoaded', () => {
       refreshLucide();
       updateCodeVersionDate();
+      loadAccountingEntries();
+      updateAccMajorOptions();
+      initDefaultDateRange();
+      renderAccountingPage();
       fetchDashboardData(false);
     });
   </script>
