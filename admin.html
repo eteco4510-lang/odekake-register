@@ -71,7 +71,7 @@
         </div>
         <div class="flex items-baseline gap-2 min-w-0">
           <h1 class="text-lg sm:text-xl font-black tracking-tight text-slate-900 whitespace-nowrap">事務局管理ページ</h1>
-          <span id="codeUpdateDate" class="font-mono text-[11px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200 whitespace-nowrap">Update 202612180832</span>
+          <span id="codeUpdateDate" class="font-mono text-[11px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200 whitespace-nowrap">Update 202612180846</span>
         </div>
       </div>
 
@@ -176,9 +176,7 @@
       </div>
 
       <!-- リストコンテナ -->
-      <div id="questListContainer" class="space-y-3">
-        <!-- 動的描画 -->
-      </div>
+      <div id="questListContainer" class="space-y-3"></div>
       <div id="emptyState" class="hidden rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-400">
         該当するデータはありません
       </div>
@@ -219,9 +217,7 @@
           </div>
         </div>
 
-        <div id="logsListContainer" class="space-y-3">
-          <!-- 動的描画 -->
-        </div>
+        <div id="logsListContainer" class="space-y-3"></div>
       </div>
     </div>
 
@@ -264,9 +260,7 @@
         </div>
       </div>
 
-      <div id="rosterListContainer" class="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <!-- 動的描画 -->
-      </div>
+      <div id="rosterListContainer" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
     </div>
 
     <!-- ==================== タブ4: 清算・受領書印刷 ==================== -->
@@ -342,15 +336,13 @@
                 <th class="py-2.5 px-3 font-bold text-right">支給総額</th>
               </tr>
             </thead>
-            <tbody id="financeTableBody" class="divide-y divide-slate-100 text-slate-700">
-              <!-- 動的描画 -->
-            </tbody>
+            <tbody id="financeTableBody" class="divide-y divide-slate-100 text-slate-700"></tbody>
           </table>
         </div>
       </div>
     </div>
 
-    <!-- ==================== タブ5: 会計・収支管理（新設） ==================== -->
+    <!-- ==================== タブ5: 会計・収支管理（スプレッドシート完全同期版） ==================== -->
     <div id="tabContentAccounting" class="space-y-6 hidden">
 
       <!-- 収支サマリーKPIカード -->
@@ -369,7 +361,7 @@
             <i data-lucide="trending-down" class="h-4 w-4 text-rose-600 flex-shrink-0"></i>
           </div>
           <div id="accTotalExpense" class="mt-2 text-2xl font-black font-mono text-rose-700">0 円</div>
-          <div class="mt-1 text-[11px] text-slate-400">活動記録連動分＋手入力経費</div>
+          <div class="mt-1 text-[11px] text-slate-400">活動記録連動分＋出納帳手入力経費</div>
         </div>
         <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
           <div class="flex items-center justify-between text-slate-500">
@@ -414,17 +406,22 @@
         </div>
       </div>
 
-      <!-- 収支入力フォームカード -->
+      <!-- 収支入力・編集フォームカード -->
       <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
-        <div class="border-b border-slate-100 pb-3">
-          <h2 class="text-base font-bold text-slate-900 flex items-center gap-1.5">
-            <i data-lucide="plus-circle" class="h-4 w-4 text-blue-600"></i>
-            <span>支出・収入の新規入力</span>
-          </h2>
-          <p class="text-xs text-slate-500 mt-0.5">大科目・科目・摘要・金額を入力して登録すると、上の円グラフと残高に即時反映されます。</p>
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <h2 id="accFormTitle" class="text-base font-bold text-slate-900 flex items-center gap-1.5">
+              <i data-lucide="plus-circle" class="h-4 w-4 text-blue-600"></i>
+              <span>支出・収入の新規入力</span>
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">登録内容はスプレッドシート（会計出納帳）に保存され、上の円グラフと残高へ即時反映されます。</p>
+          </div>
+          <span id="accEditingBadge" class="hidden rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800 border border-amber-200">編集モード</span>
         </div>
 
-        <form id="accountingForm" onsubmit="event.preventDefault(); addAccountingEntry();" class="space-y-4 text-xs">
+        <form id="accountingForm" onsubmit="event.preventDefault(); submitAccountingEntry();" class="space-y-4 text-xs">
+          <input type="hidden" id="accEditId" value="" />
+
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
             <!-- 収支区分（ラジオボタン） -->
             <div>
@@ -450,17 +447,13 @@
             <!-- 大科目 -->
             <div>
               <label class="block font-bold text-slate-700 mb-1.5">大科目</label>
-              <select id="accMajorCategory" onchange="updateAccSubOptions()" required class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 font-bold text-slate-900 outline-none focus:border-blue-600">
-                <!-- 動的生成 -->
-              </select>
+              <select id="accMajorCategory" onchange="updateAccSubOptions()" required class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 font-bold text-slate-900 outline-none focus:border-blue-600"></select>
             </div>
 
             <!-- 科目 -->
             <div>
               <label class="block font-bold text-slate-700 mb-1.5">科目</label>
-              <select id="accSubCategory" required class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 font-bold text-slate-900 outline-none focus:border-blue-600">
-                <!-- 動的生成 -->
-              </select>
+              <select id="accSubCategory" required class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 font-bold text-slate-900 outline-none focus:border-blue-600"></select>
             </div>
 
             <!-- 値段（金額） -->
@@ -479,15 +472,26 @@
             </div>
           </div>
 
-          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
-            <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
-              <input type="checkbox" id="accAutoLinkToggle" checked onchange="renderAccountingPage()" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500">
-              <span class="font-medium">活動記録ログの「ガソリン代」「実費支給」を支出へ自動合算する</span>
-            </label>
-            <button type="submit" class="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-blue-700 shadow-xs transition">
-              <i data-lucide="plus" class="h-4 w-4"></i>
-              <span>収支を登録する</span>
-            </button>
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+            <div class="flex flex-wrap items-center gap-4">
+              <label class="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                <input type="checkbox" id="accReceiptConfirmed" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                <span class="font-bold">領収書・控え確認済</span>
+              </label>
+              <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+                <input type="checkbox" id="accAutoLinkToggle" checked onchange="renderAccountingPage()" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+                <span class="font-medium">活動記録ログの「ガソリン代」「実費支給」を支出へ自動合算する</span>
+              </label>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" id="btnCancelAccEdit" onclick="resetAccountingForm()" class="hidden rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition">
+                編集キャンセル
+              </button>
+              <button type="submit" id="btnSubmitAcc" class="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-blue-700 shadow-xs transition">
+                <i data-lucide="plus" class="h-4 w-4"></i>
+                <span id="btnSubmitAccText">収支を登録する</span>
+              </button>
+            </div>
           </div>
         </form>
       </div>
@@ -495,7 +499,7 @@
       <!-- 出納帳（入出金明細）一覧 -->
       <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-3">
-          <h3 class="text-base font-bold text-slate-900">収支明細一覧（出納帳）</h3>
+          <h3 class="text-base font-bold text-slate-900">収支明細一覧（会計出納帳）</h3>
           <div class="flex items-center gap-1.5 overflow-x-auto">
             <button type="button" class="acc-filter-btn rounded-lg px-3 py-1 text-xs font-bold bg-slate-900 text-white" data-filter="all" onclick="setAccFilter('all')">すべて</button>
             <button type="button" class="acc-filter-btn rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100" data-filter="income" onclick="setAccFilter('income')">収入</button>
@@ -512,13 +516,12 @@
                 <th class="py-2.5 px-3 font-bold">大科目</th>
                 <th class="py-2.5 px-3 font-bold">科目</th>
                 <th class="py-2.5 px-3 font-bold">摘要</th>
+                <th class="py-2.5 px-3 font-bold text-center">領収書</th>
                 <th class="py-2.5 px-3 font-bold text-right">金額</th>
                 <th class="py-2.5 px-3 font-bold text-center">操作</th>
               </tr>
             </thead>
-            <tbody id="accountingTableBody" class="divide-y divide-slate-100 text-slate-700">
-              <!-- 動的描画 -->
-            </tbody>
+            <tbody id="accountingTableBody" class="divide-y divide-slate-100 text-slate-700"></tbody>
           </table>
         </div>
       </div>
@@ -547,9 +550,7 @@
       </div>
     </div>
     <div id="gpsMiniMap" class="h-44 w-full bg-slate-100 z-0"></div>
-    <div id="gpsPopoverCoordsText" class="px-3 py-1.5 bg-white border-t border-slate-100 font-mono text-[10px] text-slate-400 text-right">
-      --
-    </div>
+    <div id="gpsPopoverCoordsText" class="px-3 py-1.5 bg-white border-t border-slate-100 font-mono text-[10px] text-slate-400 text-right">--</div>
   </div>
 
   <!-- 活動記録ログ数値修正モーダル -->
@@ -967,7 +968,7 @@ ${questUrl}
 
       showBlockingLoading(
         isRetry ? 'データを再取得中' : 'データを取得中',
-        isRetry ? '接続を再試行しています<br>少々お待ちください' : '最新の運行・名簿情報を読み込んでいます<br>少々お待ちください'
+        isRetry ? '接続を再試行しています<br>少々お待ちください' : '最新の運行・名簿・会計情報を読み込んでいます<br>少々お待ちください'
       );
 
       const controller = new AbortController();
@@ -1009,6 +1010,12 @@ ${questUrl}
           records = data.records || [];
           drivers = data.drivers || [];
           users = data.users || [];
+
+          // スプレッドシート（会計出納帳）のデータを正本として同期
+          if (Array.isArray(data.accountingEntries)) {
+            accountingEntries = data.accountingEntries;
+            saveAccountingEntriesLocal();
+          }
 
           if (data.metrics) {
             const nowDate = new Date();
@@ -1322,7 +1329,6 @@ ${questUrl}
         const totalPayout = fuelFeeNum + otherExpenseNum;
         const distNum = Number(l.roundTripDistance || 0);
 
-        // 不備（要確認）項目の自動チェック
         const issues = [];
         if (!depCoord || !arrCoord) issues.push('GPS位置情報の一部または全部が未記録');
         if (distNum <= 0) issues.push('走行距離が0km');
@@ -1584,7 +1590,7 @@ ${questUrl}
     }
 
     // ==========================================
-    // 会計・収支管理（出納帳 ＆ 円グラフ）制御
+    // 会計・収支管理（スプレッドシート完全同期 ＆ 円グラフ）
     // ==========================================
     function loadAccountingEntries() {
       try {
@@ -1638,64 +1644,146 @@ ${questUrl}
       renderAccountingPage();
     }
 
-    function addAccountingEntry() {
+    function startEditAccountingEntry(id) {
+      const target = accountingEntries.find(item => item.id === id);
+      if (!target) return;
+
+      document.getElementById('accEditId').value = target.id;
+      const radio = document.querySelector(`input[name="accType"][value="${target.type}"]`);
+      if (radio) radio.checked = true;
+      updateAccMajorOptions();
+
+      document.getElementById('accDate').value = target.date || '';
+      document.getElementById('accMajorCategory').value = target.majorCategory || '';
+      updateAccSubOptions();
+      document.getElementById('accSubCategory').value = target.subCategory || '';
+      document.getElementById('accAmount').value = Number(target.amount || 0);
+      document.getElementById('accDescription').value = target.description || '';
+      document.getElementById('accReceiptConfirmed').checked = (target.receiptStatus === '確認済');
+
+      document.getElementById('accEditingBadge').classList.remove('hidden');
+      document.getElementById('btnCancelAccEdit').classList.remove('hidden');
+      document.getElementById('btnSubmitAccText').textContent = '修正内容を保存する';
+      document.getElementById('accFormTitle').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      refreshLucide();
+    }
+
+    function resetAccountingForm() {
+      document.getElementById('accEditId').value = '';
+      document.getElementById('accAmount').value = '';
+      document.getElementById('accDescription').value = '';
+      document.getElementById('accReceiptConfirmed').checked = false;
+      document.getElementById('accEditingBadge').classList.add('hidden');
+      document.getElementById('btnCancelAccEdit').classList.add('hidden');
+      document.getElementById('btnSubmitAccText').textContent = '収支を登録する';
+      refreshLucide();
+    }
+
+    function submitAccountingEntry() {
+      const editId = document.getElementById('accEditId').value.trim();
       const type = getSelectedAccType();
       const date = document.getElementById('accDate').value;
       const major = document.getElementById('accMajorCategory').value;
       const sub = document.getElementById('accSubCategory').value;
       const amount = Math.round(Number(document.getElementById('accAmount').value || 0));
       const description = document.getElementById('accDescription').value.trim();
+      const receiptStatus = document.getElementById('accReceiptConfirmed').checked ? '確認済' : '未確認';
 
       if (!date || !major || !sub || !description || amount <= 0) {
         showToast('すべての項目を正しく入力してください', 'warning');
         return;
       }
 
-      const entry = {
-        id: 'AC-' + Date.now(),
-        type: type,
-        date: date,
-        majorCategory: major,
-        subCategory: sub,
-        description: description,
-        amount: amount,
-        isAuto: false
-      };
+      if (editId) {
+        // 既存明細の更新
+        const idx = accountingEntries.findIndex(item => item.id === editId);
+        if (idx === -1) {
+          showToast('対象の明細が見つかりません', 'warning');
+          return;
+        }
+        const updatedEntry = {
+          ...accountingEntries[idx],
+          type,
+          date,
+          majorCategory: major,
+          subCategory: sub,
+          description,
+          amount,
+          receiptStatus,
+          isAuto: false
+        };
+        accountingEntries[idx] = updatedEntry;
+        saveAccountingEntriesLocal();
+        resetAccountingForm();
+        renderAccountingPage();
+        showToast('収支明細を更新しました');
 
-      accountingEntries.unshift(entry);
-      saveAccountingEntriesLocal();
-
-      // フォームリセット（日付と区分は維持）
-      document.getElementById('accAmount').value = '';
-      document.getElementById('accDescription').value = '';
-
-      renderAccountingPage();
-      showToast(`${type === 'income' ? '収入' : '支出'}を登録しました（${amount.toLocaleString()}円）`);
-
-      // バックグラウンドでGASへ送信（対応関数が実装済みの場合はシートにも保存）
-      try {
         fetch(GAS_API_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain' },
-          body: JSON.stringify({ action: 'saveAccountingEntry', entry: entry })
-        }).catch(() => {});
-      } catch (e) {}
+          body: JSON.stringify({ action: 'updateAccountingEntry', entry: updatedEntry })
+        })
+        .then(res => res.json())
+        .then(data => {
+          if (data && !data.success) {
+            showToast('シート更新失敗: ' + (data.message || ''), 'warning');
+          }
+        })
+        .catch(() => showToast('シート更新の通信に失敗しました', 'warning'));
+      } else {
+        // 新規登録
+        const entry = {
+          id: 'AC-' + Date.now(),
+          type,
+          date,
+          majorCategory: major,
+          subCategory: sub,
+          description,
+          amount,
+          receiptStatus,
+          isAuto: false
+        };
+        accountingEntries.unshift(entry);
+        saveAccountingEntriesLocal();
+        resetAccountingForm();
+        renderAccountingPage();
+        showToast(`${type === 'income' ? '収入' : '支出'}を登録しました（${amount.toLocaleString()}円）`);
+
+        fetch(GAS_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain' },
+          body: JSON.stringify({ action: 'saveAccountingEntry', entry })
+        })
+        .then(res => res.json())
+        .then(data => {
+          if (data && !data.success) {
+            showToast('シート保存失敗: ' + (data.message || ''), 'warning');
+          }
+        })
+        .catch(() => showToast('シート保存の通信に失敗しました', 'warning'));
+      }
     }
 
     function deleteAccountingEntry(id) {
-      if (!confirm('この収支明細を削除しますか？')) return;
+      if (!confirm('この収支明細をスプレッドシートからも削除しますか？')) return;
       accountingEntries = accountingEntries.filter(item => item.id !== id);
       saveAccountingEntriesLocal();
+      if (document.getElementById('accEditId').value === id) resetAccountingForm();
       renderAccountingPage();
       showToast('収支明細を削除しました');
 
-      try {
-        fetch(GAS_API_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain' },
-          body: JSON.stringify({ action: 'deleteAccountingEntry', id: id })
-        }).catch(() => {});
-      } catch (e) {}
+      fetch(GAS_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ action: 'deleteAccountingEntry', id: id })
+      })
+      .then(res => res.json())
+      .then(data => {
+        if (data && !data.success) {
+          showToast('シート削除失敗: ' + (data.message || ''), 'warning');
+        }
+      })
+      .catch(() => showToast('シート削除の通信に失敗しました', 'warning'));
     }
 
     function getCombinedAccountingEntries() {
@@ -1715,6 +1803,7 @@ ${questUrl}
             subCategory: '燃料費',
             description: `活動記録ログ連動（ガソリン代・全${records.length}運行分）`,
             amount: autoFuel,
+            receiptStatus: '自動',
             isAuto: true
           });
         }
@@ -1727,6 +1816,7 @@ ${questUrl}
             subCategory: '道路通行料・駐車場代',
             description: '活動記録ログ連動（立替実費合計）',
             amount: autoOther,
+            receiptStatus: '自動',
             isAuto: true
           });
         }
@@ -1762,14 +1852,12 @@ ${questUrl}
         else noteEl.textContent = '収支均衡（差額 0円）';
       }
 
-      // 明細テーブル描画
       const tbody = document.getElementById('accountingTableBody');
       if (tbody) {
         let filtered = allEntries;
         if (currentAccFilter === 'income') filtered = allEntries.filter(e => e.type === 'income');
         if (currentAccFilter === 'expense') filtered = allEntries.filter(e => e.type === 'expense');
 
-        // 手入力は日付降順、自動集計は先頭に表示
         filtered.sort((a, b) => {
           if (a.isAuto && !b.isAuto) return -1;
           if (!a.isAuto && b.isAuto) return 1;
@@ -1777,7 +1865,7 @@ ${questUrl}
         });
 
         if (filtered.length === 0) {
-          tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400">該当する収支データがありません</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400">該当する収支データがありません</td></tr>`;
         } else {
           tbody.innerHTML = filtered.map(e => {
             const isIncome = e.type === 'income';
@@ -1787,9 +1875,20 @@ ${questUrl}
             const autoBadge = e.isAuto
               ? ' <span class="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-blue-700 border border-blue-100">連動</span>'
               : '';
+
+            let receiptBadge = '<span class="text-slate-300 text-[10px]">-</span>';
+            if (!e.isAuto) {
+              receiptBadge = (e.receiptStatus === '確認済')
+                ? '<span class="rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200">確認済</span>'
+                : '<span class="rounded-md bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700 border border-amber-200">未確認</span>';
+            }
+
             const actionHtml = e.isAuto
               ? '<span class="text-slate-300 text-[10px]">自動</span>'
-              : `<button type="button" onclick="deleteAccountingEntry('${e.id}')" class="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition" title="削除"><i data-lucide="trash-2" class="h-3.5 w-3.5"></i></button>`;
+              : `<div class="inline-flex items-center gap-1">
+                   <button type="button" onclick="startEditAccountingEntry('${e.id}')" class="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 transition" title="編集"><i data-lucide="pencil" class="h-3.5 w-3.5"></i></button>
+                   <button type="button" onclick="deleteAccountingEntry('${e.id}')" class="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition" title="削除"><i data-lucide="trash-2" class="h-3.5 w-3.5"></i></button>
+                 </div>`;
 
             return `
               <tr class="hover:bg-slate-50 transition">
@@ -1798,6 +1897,7 @@ ${questUrl}
                 <td class="py-3 px-3 font-medium text-slate-600">${escapeHtmlAcc(e.majorCategory)}</td>
                 <td class="py-3 px-3 font-bold text-slate-900">${escapeHtmlAcc(e.subCategory)}</td>
                 <td class="py-3 px-3 text-slate-700">${escapeHtmlAcc(e.description)}</td>
+                <td class="py-3 px-3 text-center">${receiptBadge}</td>
                 <td class="py-3 px-3 text-right font-mono font-bold whitespace-nowrap ${isIncome ? 'text-emerald-700' : 'text-rose-700'}">
                   ${isIncome ? '+' : '-'}${Number(e.amount || 0).toLocaleString()} 円
                 </td>
@@ -1815,7 +1915,6 @@ ${questUrl}
     function renderAccountingCharts(totalIncome, totalExpense, allEntries) {
       if (typeof Chart === 'undefined') return;
 
-      // 1. 収支バランス円グラフ
       const balCanvas = document.getElementById('accBalanceChart');
       const balEmpty = document.getElementById('accBalanceChartEmpty');
       if (balCanvas && balEmpty) {
@@ -1861,7 +1960,6 @@ ${questUrl}
         }
       }
 
-      // 2. 支出科目別内訳円グラフ
       const expCanvas = document.getElementById('accExpenseChart');
       const expEmpty = document.getElementById('accExpenseChartEmpty');
       if (expCanvas && expEmpty) {
@@ -2635,7 +2733,7 @@ ${questUrl}
           return;
         }
       } catch (e) {}
-      badge.textContent = 'Update 202612180832';
+      badge.textContent = 'Update 202612180846';
     }
 
     window.addEventListener('DOMContentLoaded', () => {
