@@ -373,6 +373,101 @@
         </div>
       </div>
 
+      <!-- 補助金精算・返金見込みカード -->
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900 flex items-center gap-1.5">
+              <i data-lucide="calculator" class="h-4 w-4 text-blue-600 flex-shrink-0"></i>
+              <span>補助金精算・返金見込み（令和8年度）</span>
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">延べ乗車人数に応じた上限枠と補助対象経費から、返還予定額または請求予定額を自動計算します。</p>
+          </div>
+          <span id="subSettlementStatusBadge" class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700 border border-slate-200 self-start sm:self-auto">
+            計算中
+          </span>
+        </div>
+
+        <!-- 支払方式・概算払額の設定バー -->
+        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
+          <div class="flex flex-wrap items-end gap-4">
+            <div>
+              <span class="block font-bold text-slate-700 mb-1.5">支払方式</span>
+              <div class="inline-flex items-center gap-2">
+                <label class="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-slate-200 bg-white cursor-pointer has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700 font-bold transition">
+                  <input type="radio" name="subPaymentMethod" value="advance" checked onchange="onSubsidySettingChange()" class="accent-blue-600">
+                  <span>概算払い</span>
+                </label>
+                <label class="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-slate-200 bg-white cursor-pointer has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700 font-bold transition">
+                  <input type="radio" name="subPaymentMethod" value="normal" onchange="onSubsidySettingChange()" class="accent-blue-600">
+                  <span>通常払い</span>
+                </label>
+              </div>
+            </div>
+
+            <div id="subAdvanceInputWrap">
+              <label for="subAdvanceAmountInput" class="block font-bold text-slate-700 mb-1.5">概算払額（交付済額）</label>
+              <div class="relative w-48">
+                <input
+                  type="number"
+                  id="subAdvanceAmountInput"
+                  min="0"
+                  step="1"
+                  placeholder="自動（市補助金収入）"
+                  oninput="renderSubsidySettlement()"
+                  class="w-full h-9 rounded-xl border border-slate-200 bg-white px-3 pr-8 font-mono text-xs font-bold text-slate-900 outline-none focus:border-blue-600"
+                />
+                <span class="absolute right-2.5 top-2 font-bold text-slate-400">円</span>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onclick="saveSubsidySettingsToServer()"
+            class="inline-flex items-center justify-center gap-1.5 h-9 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800 shadow-xs transition self-start lg:self-auto"
+          >
+            <i data-lucide="save" class="h-3.5 w-3.5 flex-shrink-0"></i>
+            <span>設定を保存</span>
+          </button>
+        </div>
+
+        <!-- 4つの算出ボックス -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+            <div class="text-xs font-bold text-slate-500">① 補助金上限枠</div>
+            <div id="subCapAmount" class="mt-1 font-mono text-lg font-black text-slate-900">300,000 円</div>
+            <div id="subCapDetail" class="mt-0.5 text-[11px] text-slate-500">延べ 0 人回</div>
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+            <div class="text-xs font-bold text-slate-500">② 補助対象経費 合計</div>
+            <div id="subEligibleExpense" class="mt-1 font-mono text-lg font-black text-blue-700">0 円</div>
+            <div class="mt-0.5 text-[11px] text-slate-500">対象外経費は除外</div>
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+            <div class="text-xs font-bold text-slate-500">③ 正当額（確定見込）</div>
+            <div id="subLegitAmount" class="mt-1 font-mono text-lg font-black text-slate-900">0 円</div>
+            <div id="subLegitNote" class="mt-0.5 text-[11px] text-slate-500">上限枠との低い方</div>
+          </div>
+          <div id="subSettlementBox" class="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+            <div id="subSettlementLabel" class="text-xs font-bold text-slate-600">④ 返還予定額（精算額）</div>
+            <div id="subSettlementAmount" class="mt-1 font-mono text-lg font-black text-slate-900">0 円</div>
+            <div id="subSettlementSub" class="mt-0.5 text-[11px] text-slate-500">概算払額 - 正当額</div>
+          </div>
+        </div>
+
+        <!-- 上限消化プログレスバー -->
+        <div class="space-y-1.5 pt-1">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-600">
+            <span id="subUsageText">上限消化率: 0.0%</span>
+            <span id="subOverCapText" class="text-slate-500 font-medium">残枠: 300,000 円</span>
+          </div>
+          <div class="w-full h-3 rounded-full bg-slate-100 overflow-hidden">
+            <div id="subUsageBar" class="h-full bg-blue-600 transition-all duration-500" style="width: 0%;"></div>
+          </div>
+        </div>
+      </div>
+
       <!-- 収支入力・編集フォームカード -->
       <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
@@ -812,6 +907,7 @@
     // 運行掲示板（board.html または LIFF URL）のベースURL
     const BOARD_URL_BASE = "https://liff.line.me/ここに掲示板のLIFF_IDを入力";
     const ACC_STORAGE_KEY = "odekake_accounting_entries_v1";
+    const SUB_SETTINGS_STORAGE_KEY = "odekake_subsidy_settings_2026";
 
     let quests = [];
     let records = [];
@@ -825,6 +921,7 @@
     // 会計・収支データ
     let accountingEntries = [];
     let currentAccFilter = 'all';
+    let subsidySettings = { year: '2026', paymentMethod: 'advance', advanceAmount: null };
     let accBalanceChartInstance = null;
     let accExpenseChartInstance = null;
 
@@ -1015,6 +1112,11 @@ ${questUrl}
           if (Array.isArray(data.accountingEntries)) {
             accountingEntries = data.accountingEntries;
             saveAccountingEntriesLocal();
+          }
+          if (data.subsidySettings) {
+            subsidySettings = data.subsidySettings;
+            applySubsidySettingsToUI();
+            saveSubsidySettingsLocal();
           }
 
           if (data.metrics) {
@@ -1908,8 +2010,208 @@ ${questUrl}
         }
       }
 
+      renderSubsidySettlement(allEntries);
       renderAccountingCharts(totalIncome, totalExpense, allEntries);
       refreshLucide();
+    }
+
+    function loadSubsidySettingsLocal() {
+      try {
+        const saved = localStorage.getItem(SUB_SETTINGS_STORAGE_KEY);
+        if (saved) subsidySettings = Object.assign({ year: '2026', paymentMethod: 'advance', advanceAmount: null }, JSON.parse(saved));
+      } catch (e) {}
+      applySubsidySettingsToUI();
+    }
+
+    function saveSubsidySettingsLocal() {
+      try {
+        localStorage.setItem(SUB_SETTINGS_STORAGE_KEY, JSON.stringify(subsidySettings));
+      } catch (e) {}
+    }
+
+    function applySubsidySettingsToUI() {
+      const radio = document.querySelector(`input[name="subPaymentMethod"][value="${subsidySettings.paymentMethod || 'advance'}"]`);
+      if (radio) radio.checked = true;
+
+      const amtInput = document.getElementById('subAdvanceAmountInput');
+      if (amtInput) {
+        amtInput.value = (subsidySettings.advanceAmount !== null && subsidySettings.advanceAmount !== undefined)
+          ? subsidySettings.advanceAmount
+          : '';
+      }
+
+      const wrap = document.getElementById('subAdvanceInputWrap');
+      if (wrap) {
+        wrap.classList.toggle('hidden', subsidySettings.paymentMethod === 'normal');
+      }
+    }
+
+    function onSubsidySettingChange() {
+      const checked = document.querySelector('input[name="subPaymentMethod"]:checked');
+      subsidySettings.paymentMethod = checked ? checked.value : 'advance';
+      const wrap = document.getElementById('subAdvanceInputWrap');
+      if (wrap) wrap.classList.toggle('hidden', subsidySettings.paymentMethod === 'normal');
+      renderSubsidySettlement();
+    }
+
+    function saveSubsidySettingsToServer() {
+      const checked = document.querySelector('input[name="subPaymentMethod"]:checked');
+      const amtRaw = document.getElementById('subAdvanceAmountInput')?.value.trim();
+
+      subsidySettings = {
+        year: '2026',
+        paymentMethod: checked ? checked.value : 'advance',
+        advanceAmount: amtRaw === '' ? null : Math.max(0, Math.round(Number(amtRaw || 0)))
+      };
+
+      saveSubsidySettingsLocal();
+      renderSubsidySettlement();
+      showToast('補助金精算設定を保存しました');
+
+      fetch(GAS_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ action: 'saveSubsidySettings', settings: subsidySettings })
+      })
+      .then(res => res.json())
+      .then(data => {
+        if (data && !data.success) {
+          showToast('設定のサーバー保存に失敗しました: ' + (data.message || ''), 'warning');
+        }
+      })
+      .catch(() => showToast('設定保存の通信に失敗しました', 'warning'));
+    }
+
+    function renderSubsidySettlement(entriesOverride) {
+      const allEntries = entriesOverride || getCombinedAccountingEntries();
+
+      // 1. 延べ乗車人数から上限枠を自動判定
+      let totalPassengers = 0;
+      records.forEach(r => {
+        const pCount = Number(r.passengers ? String(r.passengers).replace(/[^0-9]/g, '') : 1) || 1;
+        totalPassengers += pCount;
+      });
+
+      let capAmount = 300000;
+      if (totalPassengers >= 301) capAmount = 500000;
+      else if (totalPassengers >= 101) capAmount = 400000;
+
+      // 2. 市補助金対象の支出合計（対象外経費は除外）
+      const eligibleExpense = allEntries
+        .filter(e => e.type === 'expense' && e.majorCategory === '市補助金対象')
+        .reduce((sum, e) => sum + Number(e.amount || 0), 0);
+
+      // 3. 正当額（確定見込額）
+      const legitAmount = Math.min(eligibleExpense, capAmount);
+
+      // 4. 概算払額（入力欄が空なら出納帳の「市補助金」収入合計を自動使用）
+      const autoAdvanceFromLedger = allEntries
+        .filter(e => e.type === 'income' && e.majorCategory === '市補助金')
+        .reduce((sum, e) => sum + Number(e.amount || 0), 0);
+
+      const amtInput = document.getElementById('subAdvanceAmountInput');
+      const rawInput = amtInput ? amtInput.value.trim() : '';
+      const advanceAmount = rawInput !== '' ? Math.max(0, Math.round(Number(rawInput))) : autoAdvanceFromLedger;
+
+      const checkedMethod = document.querySelector('input[name="subPaymentMethod"]:checked');
+      const paymentMethod = checkedMethod ? checkedMethod.value : (subsidySettings.paymentMethod || 'advance');
+
+      // DOM反映
+      const capEl = document.getElementById('subCapAmount');
+      const capDetailEl = document.getElementById('subCapDetail');
+      const eligibleEl = document.getElementById('subEligibleExpense');
+      const legitEl = document.getElementById('subLegitAmount');
+      const legitNoteEl = document.getElementById('subLegitNote');
+      const boxEl = document.getElementById('subSettlementBox');
+      const labelEl = document.getElementById('subSettlementLabel');
+      const amtEl = document.getElementById('subSettlementAmount');
+      const subEl = document.getElementById('subSettlementSub');
+      const badgeEl = document.getElementById('subSettlementStatusBadge');
+      const usageTextEl = document.getElementById('subUsageText');
+      const overCapEl = document.getElementById('subOverCapText');
+      const usageBarEl = document.getElementById('subUsageBar');
+
+      if (capEl) capEl.textContent = `${capAmount.toLocaleString()} 円`;
+      if (capDetailEl) capDetailEl.textContent = `延べ ${totalPassengers.toLocaleString()} 人回`;
+      if (eligibleEl) eligibleEl.textContent = `${eligibleExpense.toLocaleString()} 円`;
+      if (legitEl) legitEl.textContent = `${legitAmount.toLocaleString()} 円`;
+      if (legitNoteEl) {
+        legitNoteEl.textContent = eligibleExpense > capAmount ? '上限額で確定（超過分は自己負担）' : '対象経費の全額が対象';
+      }
+
+      if (paymentMethod === 'normal') {
+        if (labelEl) labelEl.textContent = '④ 交付請求予定額';
+        if (amtEl) {
+          amtEl.textContent = `${legitAmount.toLocaleString()} 円`;
+          amtEl.className = 'mt-1 font-mono text-lg font-black text-emerald-700';
+        }
+        if (subEl) subEl.textContent = '通常払いのため返還なし';
+        if (boxEl) boxEl.className = 'rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5';
+        if (badgeEl) {
+          badgeEl.textContent = '通常払い（返還なし）';
+          badgeEl.className = 'inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700 border border-emerald-200 self-start sm:self-auto';
+        }
+      } else {
+        const diff = advanceAmount - legitAmount;
+        if (diff > 0) {
+          if (labelEl) labelEl.textContent = '④ 返還予定額（精算額）';
+          if (amtEl) {
+            amtEl.textContent = `${diff.toLocaleString()} 円`;
+            amtEl.className = 'mt-1 font-mono text-lg font-black text-amber-800';
+          }
+          if (subEl) subEl.textContent = `交付済 ${advanceAmount.toLocaleString()} 円 - 正当額`;
+          if (boxEl) boxEl.className = 'rounded-xl border border-amber-300 bg-amber-50/80 p-3.5';
+          if (badgeEl) {
+            badgeEl.textContent = `要返還 ${diff.toLocaleString()} 円`;
+            badgeEl.className = 'inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800 border border-amber-300 self-start sm:self-auto';
+          }
+        } else if (diff < 0) {
+          const shortAmt = Math.abs(diff);
+          if (labelEl) labelEl.textContent = '④ 追加請求予定額';
+          if (amtEl) {
+            amtEl.textContent = `${shortAmt.toLocaleString()} 円`;
+            amtEl.className = 'mt-1 font-mono text-lg font-black text-blue-700';
+          }
+          if (subEl) subEl.textContent = `交付済 ${advanceAmount.toLocaleString()} 円より不足`;
+          if (boxEl) boxEl.className = 'rounded-xl border border-blue-200 bg-blue-50/70 p-3.5';
+          if (badgeEl) {
+            badgeEl.textContent = '追加請求見込';
+            badgeEl.className = 'inline-flex items-center gap-1 rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700 border border-blue-200 self-start sm:self-auto';
+          }
+        } else {
+          if (labelEl) labelEl.textContent = '④ 返還予定額（精算額）';
+          if (amtEl) {
+            amtEl.textContent = '0 円';
+            amtEl.className = 'mt-1 font-mono text-lg font-black text-emerald-700';
+          }
+          if (subEl) subEl.textContent = '差額なし（全額消化）';
+          if (boxEl) boxEl.className = 'rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5';
+          if (badgeEl) {
+            badgeEl.textContent = '返還なし（精算0円）';
+            badgeEl.className = 'inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700 border border-emerald-200 self-start sm:self-auto';
+          }
+        }
+      }
+
+      // プログレスバー更新
+      const pct = capAmount > 0 ? (eligibleExpense / capAmount) * 100 : 0;
+      const barWidth = Math.min(100, pct);
+      if (usageTextEl) usageTextEl.textContent = `上限消化率: ${pct.toFixed(1)}%`;
+      if (overCapEl) {
+        if (eligibleExpense > capAmount) {
+          overCapEl.textContent = `上限超過: ${(eligibleExpense - capAmount).toLocaleString()} 円（自己負担）`;
+          overCapEl.className = 'text-amber-700 font-bold';
+        } else {
+          overCapEl.textContent = `残枠: ${(capAmount - eligibleExpense).toLocaleString()} 円`;
+          overCapEl.className = 'text-slate-500 font-medium';
+        }
+      }
+      if (usageBarEl) {
+        usageBarEl.style.width = `${barWidth}%`;
+        usageBarEl.className = eligibleExpense > capAmount
+          ? 'h-full bg-amber-500 transition-all duration-500'
+          : 'h-full bg-blue-600 transition-all duration-500';
+      }
     }
 
     function renderAccountingCharts(totalIncome, totalExpense, allEntries) {
@@ -2740,6 +3042,7 @@ ${questUrl}
       refreshLucide();
       updateCodeVersionDate();
       loadAccountingEntries();
+      loadSubsidySettingsLocal();
       updateAccMajorOptions();
       initDefaultDateRange();
       renderAccountingPage();
