@@ -476,7 +476,7 @@
               <i data-lucide="plus-circle" class="h-4 w-4 text-blue-600"></i>
               <span>支出・収入の新規入力</span>
             </h2>
-            <p class="text-xs text-slate-500 mt-0.5">登録内容はスプレッドシート（会計出納帳）に保存され、上の円グラフと残高へ即時反映されます。</p>
+            <p class="text-xs text-slate-500 mt-0.5">登録内容はスプレッドシート（会計出納帳）に保存され、上の残高と下の円グラフへ即時反映されます。</p>
           </div>
           <span id="accEditingBadge" class="hidden rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800 border border-amber-200">編集モード</span>
         </div>
@@ -905,7 +905,7 @@
   <script>
     const GAS_API_URL = "https://script.google.com/macros/s/AKfycbxrw8HzRBcMOQsHLp5mkKXisYkDl2IocZVF1glMmAGPkwsXSnOcNv6-jGWg9gBxl6jH/exec";
     // 運行掲示板（board.html または LIFF URL）のベースURL
-    const BOARD_URL_BASE = "https://liff.line.me/ここに掲示板のLIFF_IDを入力";
+    const BOARD_URL_BASE = "https://liff.line.me/2011784961-W35tl30H";
     const ACC_STORAGE_KEY = "odekake_accounting_entries_v1";
     const SUB_SETTINGS_STORAGE_KEY = "odekake_subsidy_settings_2026";
 
@@ -1226,7 +1226,7 @@ ${questUrl}
         const status = q.status || '';
         if (currentOpsFilter === 'open') return status === '募集中' || status === '要対応';
         if (currentOpsFilter === 'action_required') {
-          return status === '要対応' || ((status === '募集中') && (checkWithin72h(q) || q.isUrgent || q.isWarning));
+          return status === '要対応' || ((status === '募集中') && (checkWithin72h(q) || q.isUrgent || q.isWarned));
         }
         if (currentOpsFilter === 'today') {
           return q.targetDate === todayStr && (status === '受注済' || status === '運行完了');
@@ -1263,8 +1263,8 @@ ${questUrl}
       container.innerHTML = filtered.map(q => {
         const isActionRequired = (q.status === '要対応') ||
                                  (currentOpsFilter === 'action_required') ||
-                                 (q.status === '募集中' && (checkWithin72h(q) || q.isUrgent || q.isWarning));
-
+                                 (q.status === '募集中' && (checkWithin72h(q) || q.isUrgent || q.isWarned));
+        
         const cardBorderBg = isActionRequired
           ? 'border-amber-300 bg-amber-50/40 shadow-xs'
           : 'border-slate-200 bg-white shadow-2xs';
@@ -1590,10 +1590,9 @@ ${questUrl}
     function updateSubsidyMeter() {
       let totalPassengers = 0;
       records.forEach(r => {
-        const pCount = Number(r.passengers ? r.passengers.replace(/[^0-9]/g, '') : 1) || 1;
-        totalPassengers += pCount;
+        totalPassengers += (r.tripType === '片道') ? 1 : 2;
       });
-
+      
       const countEl = document.getElementById("annualPassengersCount");
       const badgeEl = document.getElementById("subsidyCapBadge");
       const limitEl = document.getElementById("subsidyLimitText");
@@ -2930,7 +2929,7 @@ ${questUrl}
         const recordFY = (m >= 4) ? y : y - 1;
         if (recordFY !== selectedYear) return;
 
-        const pCount = Number(r.passengers ? r.passengers.replace(/[^0-9]/g, '') : 1) || 1;
+        const pCount = (r.tripType === '片道') ? 1 : 2;
         const dist = Number(r.roundTripDistance || 0);
         const exp = Number(r.fuelFee || 0) + Number(r.otherExpense || 0);
 
