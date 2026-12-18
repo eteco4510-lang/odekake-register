@@ -2087,8 +2087,7 @@ ${questUrl}
       // 1. 延べ乗車人数から上限枠を自動判定
       let totalPassengers = 0;
       records.forEach(r => {
-        const pCount = Number(r.passengers ? String(r.passengers).replace(/[^0-9]/g, '') : 1) || 1;
-        totalPassengers += pCount;
+        totalPassengers += (r.tripType === '片道') ? 1 : 2;
       });
 
       let capAmount = 300000;
